@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pastel AI Office — Multi-Agent Studio (9Router)</title>
+<style>
+:root{--cream:#FDF8F0;--lavender:#E8ECF8;--peach:#FFD4B8;--mint:#BCECE0;--rose:#FFD1E8;--sky:#C8E4FA;--amber:#FFE5A5;--gray:#6E798C;--dark:#252B36;--card:rgba(255,255,255,0.95);--border:rgba(205,214,232,0.9);--hud-h:52px;--dock-h:120px}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--lavender);height:100vh;width:100vw;margin:0;color:var(--dark);overflow:hidden;user-select:none}
+canvas{display:block;position:fixed;inset:0;z-index:1}
+
+/* Top HUD */
+.hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;padding:7px 13px;background:var(--card);backdrop-filter:blur(14px);border-radius:20px;box-shadow:0 8px 28px rgba(37,43,54,.12);z-index:100;border:1px solid var(--border);width:max-content;max-width:96vw}
+.hud-box{display:flex;align-items:center;gap:5px;padding:5px 10px;background:#FFF;border-radius:13px;border:1px solid var(--border);font-size:.82rem;font-weight:700}
+.hud-badge{background:linear-gradient(135deg,var(--peach),var(--rose))}
+.hud-sub{font-size:.7rem;font-weight:600;color:#2B8A6E;background:#E6F8F3;padding:2px 6px;border-radius:8px}
+.router-pill{cursor:pointer;transition:transform .15s ease}
+.router-pill:hover{transform:translateY(-1px)}
+.router-pill.online{background:#E6F8F3;border-color:#9EE2CD;color:#1F7A5E}
+.router-pill.auth{background:#FFF1F3;border-color:#FFA8B8;color:#A61B34}
+.router-pill.offline{background:#FFF6E5;border-color:#F5D799;color:#8A5A12}
+.hud-btn{border:1px solid var(--border);background:var(--cream);border-radius:11px;padding:5px 9px;cursor:pointer;font-size:.85rem;transition:transform .15s ease,background .15s ease}
+.hud-btn:hover{transform:translateY(-2px);background:var(--peach)}
+
+/* Real AI Command Bar */
+.command-dock{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);width:690px;max-width:95vw;background:var(--card);backdrop-filter:blur(18px);border-radius:22px;padding:10px 14px;box-shadow:0 12px 36px rgba(37,43,54,.18);border:1.5px solid var(--border);z-index:102;user-select:text}
+.command-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.mini-select{padding:4px 8px;border-radius:10px;border:1px solid var(--border);background:var(--cream);font-size:.75rem;font-weight:700;color:var(--dark);cursor:pointer}
+.mode-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:10px;border:1px solid var(--border);background:#FFF;font-size:.73rem;font-weight:700;cursor:pointer}
+.command-input-row{display:flex;gap:8px;align-items:flex-end}
+.prompt-textarea{flex:1;min-height:42px;max-height:120px;resize:none;padding:9px 12px;border-radius:14px;border:1.5px solid var(--border);background:#FFF;font-family:inherit;font-size:.86rem;line-height:1.4;color:var(--dark);outline:none;transition:border-color .15s ease}
+.prompt-textarea:focus{border-color:#6BB8E8}
+.send-btn{height:42px;padding:0 16px;border:none;border-radius:14px;background:linear-gradient(135deg,#FFB88C,#8CE0C9);font-weight:800;font-size:.84rem;color:var(--dark);cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 4px 14px rgba(46,52,64,.14);transition:transform .15s ease,opacity .15s ease}
+.send-btn:hover:not(:disabled){transform:translateY(-2px)}
+.send-btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* Bottom Dock */
+.dock-bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;padding:8px 16px;background:var(--card);backdrop-filter:blur(16px);border-radius:22px;box-shadow:0 10px 32px rgba(37,43,54,.16);z-index:100;border:1px solid var(--border)}
+.dock-btn{width:68px;height:54px;border:1px solid var(--border);border-radius:15px;background:linear-gradient(145deg,#FFF,var(--cream));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s ease}
+.dock-btn:hover{transform:translateY(-4px) scale(1.05);background:linear-gradient(135deg,var(--peach),var(--mint))}
+.dock-btn .icon{font-size:1.2rem}
+.dock-btn .label{font-size:.69rem;font-weight:700;color:var(--dark)}
+
+/* Right Output Panel */
+.output-panel{position:fixed;top:calc(var(--hud-h) + 20px);right:16px;bottom:calc(var(--dock-h) + 94px);width:470px;max-width:94vw;background:var(--card);backdrop-filter:blur(18px);border-radius:22px;border:1.5px solid var(--border);box-shadow:0 16px 44px rgba(37,43,54,.2);z-index:108;display:none;flex-direction:column;overflow:hidden;user-select:text}
+.output-panel.open{display:flex}
+.output-header{padding:12px 16px;background:linear-gradient(135deg,rgba(255,212,184,.45),rgba(188,236,224,.45));border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.output-meta{padding:7px 16px;background:var(--cream);border-bottom:1px solid var(--border);font-size:.74rem;color:var(--gray);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.output-body{flex:1;overflow-y:auto;padding:14px 16px;font-size:.85rem;line-height:1.58;color:var(--dark)}
+.output-body h1,.output-body h2,.output-body h3{margin:12px 0 6px;font-size:.98rem;color:#1E293B}
+.output-body p{margin:0 0 10px}
+.output-body ul,.output-body ol{margin:0 0 10px;padding-left:20px}
+.output-body li{margin-bottom:4px}
+.output-body code.inline{background:#EEF2FA;color:#B4233C;padding:2px 5px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
+.output-body table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.78rem}
+.output-body th,.output-body td{border:1px solid var(--border);padding:6px 8px;text-align:left}
+.output-body th{background:var(--cream);font-weight:700}
+.code-wrap{background:#1E2433;color:#F8FAFC;border-radius:12px;margin:10px 0;overflow:hidden;border:1px solid #334155}
+.code-top{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:#283044;font-size:.72rem;color:#94A3B8;font-family:ui-monospace,monospace}
+.code-copy-mini{border:1px solid #475569;background:#334155;color:#F8FAFC;border-radius:6px;padding:2px 8px;font-size:.7rem;cursor:pointer}
+.code-wrap pre{margin:0;padding:10px 12px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;line-height:1.45}
+.output-footer{padding:9px 14px;border-top:1px solid var(--border);background:#FFF;display:flex;flex-wrap:wrap;gap:6px}
+.prompt-chip-box{background:#F1F5FD;border-left:3px solid #6BB8E8;padding:7px 10px;border-radius:8px;font-size:.78rem;margin-bottom:12px;color:#334155}
+
+/* Floating Drawers */
+.drawer{position:fixed;bottom:calc(var(--dock-h) + 94px);left:50%;transform:translateX(-50%);width:420px;max-width:94vw;max-height:max(220px,calc(100vh - var(--dock-h) - var(--hud-h) - 122px));overflow-y:auto;background:var(--card);backdrop-filter:blur(16px);border-radius:22px;padding:16px 18px;box-shadow:0 16px 44px rgba(37,43,54,.22);border:1px solid var(--border);z-index:115;display:none;animation:popUp .2s cubic-bezier(.16,1,.3,1);user-select:text}
+.drawer.open{display:block}
+@keyframes popUp{from{opacity:0;transform:translate(-50%,14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.drawer-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.drawer-header h3{margin:0;font-size:.98rem}
+.close-btn{border:none;background:var(--lavender);width:26px;height:26px;border-radius:50%;cursor:pointer;font-weight:700;color:var(--dark)}
+.upgrade-card,.team-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;background:var(--cream);border-radius:13px;margin-bottom:8px;border:1px solid var(--border)}
+.team-card{cursor:pointer;transition:background .15s ease}
+.team-card:hover{background:var(--sky)}
+.action-btn{padding:7px 11px;border:none;border-radius:11px;background:linear-gradient(135deg,var(--peach),var(--mint));font-weight:700;font-size:.76rem;color:var(--dark);cursor:pointer;transition:transform .15s ease,opacity .15s ease;white-space:nowrap}
+.action-btn.secondary{background:var(--lavender);border:1px solid var(--border)}
+.action-btn.warn{background:linear-gradient(135deg,var(--amber),var(--rose))}
+.action-btn:hover:not(:disabled){transform:translateY(-1.5px)}
+.action-btn:disabled{opacity:.45;cursor:not-allowed}
+.mission-box{background:var(--cream);padding:10px 12px;border-radius:13px;font-size:.79rem;line-height:1.45;margin-bottom:10px;border:1px solid var(--border);word-break:break-word}
+.mission-box.error{background:#FFF1F3;border-color:#FFA8B8;color:#9F1239}
+.field-label{display:block;font-size:.71rem;font-weight:700;color:var(--gray);margin-bottom:4px}
+.endpoint-row{display:flex;gap:6px;margin-bottom:8px}
+.endpoint-input,.model-select{flex:1;width:100%;padding:7px 10px;border-radius:10px;border:1px solid var(--border);font-size:.77rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#FFF;color:var(--dark)}
+.telemetry-log{background:#F4F6FC;border:1px solid var(--border);border-radius:11px;padding:7px 9px;margin-top:8px;font-size:.72rem;max-height:115px;overflow-y:auto}
+.telemetry-item{padding:4px 0;border-bottom:1px dashed rgba(124,135,152,.25);display:flex;justify-content:space-between;gap:6px}
+.telemetry-item:last-child{border-bottom:none}
+
+/* Floating Bubbles & Popups */
+.status-bubble{position:fixed;pointer-events:none;transform:translate(-50%,-100%);background:rgba(255,255,255,.95);border:1.5px solid var(--border);border-radius:16px;padding:3px 8px;font-size:.72rem;font-weight:700;box-shadow:0 4px 12px rgba(37,43,54,.14);z-index:40;white-space:nowrap}
+.status-bubble.busy{background:#E6F8F3;border-color:#55C595;color:#166534;animation:pulseBusy .7s infinite alternate}
+.status-bubble.alert{background:#FFF1F3;border-color:#FF8FA3;color:#B4233C;animation:pulseBusy .8s infinite alternate}
+@keyframes pulseBusy{from{transform:translate(-50%,-100%) scale(1)}to{transform:translate(-50%,-108%) scale(1.07)}}
+.float-popup{position:fixed;pointer-events:none;transform:translate(-50%,-50%);font-size:.84rem;font-weight:800;color:#2B8A6E;background:rgba(255,255,255,.95);padding:4px 10px;border-radius:12px;box-shadow:0 4px 14px rgba(37,43,54,.15);z-index:60;animation:floatUp 1.35s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,0) scale(.8)}20%{opacity:1;transform:translate(-50%,-14px) scale(1.05)}100%{opacity:0;transform:translate(-50%,-58px) scale(.95)}}
+
+/* Character Card */
+.agent-card{position:fixed;top:calc(var(--hud-h) + 20px);left:16px;width:268px;background:var(--card);backdrop-filter:blur(14px);border-radius:20px;padding:15px;box-shadow:0 12px 34px rgba(37,43,54,.18);border:1px solid var(--border);z-index:105;display:none}
+.agent-card.open{display:block}
+.energy-bar{width:100%;height:8px;background:var(--lavender);border-radius:999px;overflow:hidden;margin:6px 0 10px}
+.energy-fill{height:100%;background:linear-gradient(90deg,#FF9EB5,#55C595);transition:width .25s ease}
+#error-banner{position:fixed;top:calc(var(--hud-h) + 22px);left:50%;transform:translateX(-50%);background:#FFE4E8;color:#9F1239;padding:8px 16px;border-radius:12px;font-size:.82rem;font-weight:600;z-index:999;display:none;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.run-notice{background:#FFF6E5;border:1px solid #F5D799;color:#8A5A12;padding:7px 10px;border-radius:9px;font-size:.78rem;margin-bottom:10px}
+.live-status{color:#1F7A5E;font-weight:700}
+.send-btn.stop{background:linear-gradient(135deg,var(--amber),var(--rose))}
+select:disabled{opacity:.5}
+
+/* Layar lebar: panel hasil jadi kolom kanan, elemen lain bergeser ke kiri */
+@media (min-width:1100px){
+  .output-panel{top:12px;bottom:12px}
+  body.panel-open .hud,body.panel-open .command-dock,body.panel-open .dock-bar,body.panel-open .drawer,body.panel-open #error-banner{left:calc((100% - 486px) / 2)}
+  body.panel-open .hud,body.panel-open .command-dock{max-width:calc(100% - 510px)}
+}
+/* Ponsel */
+@media (max-width:640px){
+  .hud{top:6px;width:calc(100% - 12px);max-width:none;gap:4px;padding:5px 6px;border-radius:16px}
+  .hud-box{padding:3px 7px;font-size:.72rem;white-space:nowrap}
+  .hud-btn{padding:3px 6px;font-size:.75rem}
+  .hud-sub{display:none}
+  .command-dock{bottom:70px;width:calc(100% - 12px);max-width:none;padding:8px;border-radius:18px}
+  .command-controls{flex-wrap:nowrap;gap:4px;margin-bottom:6px}
+  .command-controls>span{display:none}
+  .command-controls .mini-select{flex:1;min-width:0;font-size:.7rem;padding:4px}
+  .mode-chip{font-size:.66rem;padding:4px 6px;white-space:nowrap}
+  .send-btn{padding:0 11px}
+  .dock-bar{bottom:6px;width:calc(100% - 12px);gap:4px;padding:5px;border-radius:18px}
+  .dock-btn{flex:1;width:auto;height:50px}
+  .output-panel{top:calc(var(--hud-h) + 12px);bottom:calc(var(--dock-h) + 76px);left:6px;right:6px;width:auto;max-width:none}
+  .output-header{padding:8px 10px}
+  .output-body{padding:10px 12px}
+  .output-footer{flex-wrap:nowrap;overflow-x:auto;padding:7px 8px}
+  .output-footer .action-btn{flex:0 0 auto}
+  .drawer{bottom:calc(var(--dock-h) + 76px);width:calc(100% - 12px);max-width:none}
+  .agent-card{top:calc(var(--hud-h) + 12px);left:6px}
+  .status-bubble{font-size:.62rem;padding:2px 6px}
+}
+/* Layar pendek (ponsel mendatar) */
+@media (max-height:560px){
+  .output-panel{top:8px;bottom:8px;z-index:120}
+}
+</style>
+</head>
+<body>
+<div id="error-banner"></div>
+
+<div class="hud">
+    <div class="hud-box hud-badge">⭐ <span id="hud-level">Lv.1</span></div>
+    <div class="hud-box">💰 <span id="hud-money">$1,500</span> <span class="hud-sub" id="hud-rate">+$250/30s</span></div>
+    <div class="hud-box">✨ <span id="hud-tokens">250</span></div>
+    <div class="hud-box">💎 <span id="hud-gems">5</span></div>
+    <div class="hud-box router-pill offline" id="hud-router-status" title="Klik untuk mengatur Endpoint & API Key 9Router">🟡 9Router: Cek...</div>
+    <div class="hud-box">🕒 <span id="hud-clock">09:00</span></div>
+    <button class="hud-btn" id="btn-pause" title="Pause / Resume">⏸️</button>
+    <button class="hud-btn" id="btn-mute" title="Suara">🔊</button>
+    <button class="hud-btn" id="btn-reset" title="Reset Progres">🔄</button>
+</div>
+
+<div class="output-panel" id="output-panel">
+    <div class="output-header">
+        <div>
+            <div style="font-weight:800;font-size:.92rem" id="out-title">📋 Hasil Kerja Agen AI</div>
+            <div style="font-size:.72rem;color:var(--gray)" id="out-subtitle">Siap menerima instruksi Anda</div>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center">
+            <select class="mini-select" id="select-history" title="Riwayat Tugas Sesi Ini" style="max-width:130px">
+                <option value="">Riwayat (0)</option>
+            </select>
+            <button class="close-btn" id="close-output-panel">✕</button>
+        </div>
+    </div>
+    <div class="output-meta" id="out-meta">
+        <span>Agen: —</span>
+        <span>Token: —</span>
+    </div>
+    <div class="output-body" id="out-body">
+        <p style="color:var(--gray)">Ketik perintah nyata Anda di kotak input bawah (misalnya: <em>"Buatkan REST API Next.js untuk login"</em>, <em>"Audit keamanan query SQL ini"</em>, atau <em>"Buat rencana peluncuran produk"</em>).<br><br>Tim agen di kantor 3D akan merutekan perintah Anda ke spesialis yang tepat melalui <strong>9Router</strong> dan menampilkan hasil lengkapnya di panel ini.</p>
+    </div>
+    <div class="output-footer">
+        <button class="action-btn" id="btn-copy-output">📋 Salin Hasil</button>
+        <button class="action-btn secondary" id="btn-download-output">💾 Unduh .md</button>
+        <button class="action-btn secondary" id="btn-review-director">🔍 Review Director</button>
+        <button class="action-btn secondary" id="btn-compress-rtk">🗜️ Ringkas (RTK)</button>
+    </div>
+</div>
+
+<div class="command-dock">
+    <div class="command-controls">
+        <span style="font-size:.74rem;font-weight:800;color:var(--gray)">🎯 Tugaskan ke:</span>
+        <select class="mini-select" id="select-target-agent">
+            <option value="auto">🤖 Auto-Route</option>
+        </select>
+        <select class="mini-select" id="select-exec-mode" title="Pilih alur eksekusi agen">
+            <option value="single">⚡ Single Agent</option>
+            <option value="pipeline">🔄 Pipeline (Spesialis → Director Review)</option>
+        </select>
+        <label class="mode-chip" title="Sertakan hasil tugas terakhir sebagai konteks lanjutan">
+            <input type="checkbox" id="chk-memory-context"> Konteks
+        </label>
+    </div>
+    <div class="command-input-row">
+        <textarea class="prompt-textarea" id="prompt-input" rows="1" placeholder="Tulis perintah untuk tim agen..." title="Enter untuk kirim, Shift+Enter untuk baris baru"></textarea>
+        <button class="send-btn" id="btn-run-prompt">🚀 Jalankan</button>
+    </div>
+</div>
+
+<div class="dock-bar">
+    <button class="dock-btn" id="dock-output"><span class="icon">📄</span><span class="label">Hasil AI</span></button>
+    <button class="dock-btn" id="dock-missions"><span class="icon">📡</span><span class="label">9Router</span></button>
+    <button class="dock-btn" id="dock-team"><span class="icon">👥</span><span class="label">Tim Agen</span></button>
+    <button class="dock-btn" id="dock-upgrade"><span class="icon">🛠️</span><span class="label">Upgrade</span></button>
+    <button class="dock-btn" id="dock-camera"><span class="icon">📷</span><span class="label">Kamera</span></button>
+</div>
+
+<div class="drawer" id="drawer-upgrade">
+    <div class="drawer-header"><h3>🛠️ Upgrade Kantor & Tim</h3><button class="close-btn" data-close>✕</button></div>
+    <div class="upgrade-card">
+        <div><div style="font-weight:700;font-size:.86rem">🖥️ Upgrade Meja Kerja</div><div style="font-size:.74rem;color:var(--gray)" id="desk-upgrade-info">Naikkan level monitor & RGB PC</div></div>
+        <button class="action-btn" id="btn-upgrade-desk">$700</button>
+    </div>
+    <div class="upgrade-card">
+        <div><div style="font-weight:700;font-size:.86rem">🧸 Rekrut Agen AI Baru</div><div style="font-size:.74rem;color:var(--gray)" id="worker-hire-info">6 / 8 Agen Aktif</div></div>
+        <button class="action-btn" id="btn-hire-worker">$500</button>
+    </div>
+</div>
+
+<div class="drawer" id="drawer-missions">
+    <div class="drawer-header"><h3>📡 Konfigurasi 9Router & Telemetri</h3><button class="close-btn" data-close>✕</button></div>
+    <label class="field-label">Endpoint 9Router Lokal</label>
+    <div class="endpoint-row">
+        <input type="text" class="endpoint-input" id="input-endpoint" value="http://127.0.0.1:20128" placeholder="http://127.0.0.1:20128">
+        <button class="action-btn secondary" id="btn-ping-router">🔄 Ping</button>
+    </div>
+    <label class="field-label">9Router API Key (Bearer Token)</label>
+    <div class="endpoint-row">
+        <input type="password" class="endpoint-input" id="input-apikey" placeholder="Tempel API Key dari dashboard 9Router...">
+        <button class="action-btn secondary" id="btn-toggle-key" title="Lihat / Sembunyikan Key">👁️</button>
+    </div>
+    <label class="mode-chip" style="margin-bottom:8px" title="Jika dimatikan, key hanya disimpan sampai tab ditutup">
+        <input type="checkbox" id="chk-remember-key" checked> Ingat API Key di browser ini
+    </label>
+    <label class="field-label">Model Aktif (/v1/models)</label>
+    <div class="endpoint-row">
+        <select class="model-select" id="select-model">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (klik Ping untuk muat daftar)</option>
+        </select>
+        <button class="action-btn warn" id="btn-sim-429" title="Hanya memutar animasi 9Router Guard">🧪 Animasi 429</button>
+    </div>
+    <label class="field-label">Model Cadangan (dipakai saat model utama kena 429 / error server / timeout)</label>
+    <div class="endpoint-row">
+        <select class="model-select" id="select-fallback-model"></select>
+    </div>
+    <div style="font-size:.73rem;color:var(--gray);margin-bottom:8px" id="router-model-info">Status: Menunggu koneksi ke 127.0.0.1:20128...</div>
+    <div class="mission-box" id="mission-text">Setiap perintah yang Anda jalankan di kolom prompt bawah dikirim langsung ke <strong>9Router</strong> dan tercatat di tab <strong>Usage</strong>.</div>
+    <div class="telemetry-log" id="telemetry-log"><div class="telemetry-item"><span>Menunggu eksekusi perintah pertama...</span><span>—</span></div></div>
+</div>
+
+<div class="drawer" id="drawer-team">
+    <div class="drawer-header"><h3>👥 Tim Spesialis AI Agent</h3><button class="close-btn" data-close>✕</button></div>
+    <div id="team-list"></div>
+</div>
+
+<div class="agent-card" id="agent-card">
+    <div class="drawer-header"><h3 id="agent-name">Gemini Flash</h3><button class="close-btn" id="close-agent-card">✕</button></div>
+    <div style="font-size:.77rem;color:var(--gray);margin-bottom:4px" id="agent-role">Primary Router</div>
+    <div style="font-size:.73rem;color:#334155;margin-bottom:8px" id="agent-specialty">Keahlian: Routing & analisis umum</div>
+    <div style="font-size:.78rem;font-weight:700">Energi: <span id="agent-energy-val">100%</span></div>
+    <div class="energy-bar"><div class="energy-fill" id="agent-energy-bar" style="width:100%"></div></div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="action-btn" style="width:100%" id="btn-assign-this-agent">🎯 Tugaskan Prompt ke Agen Ini</button>
+        <button class="action-btn secondary" style="width:100%" id="btn-boost-coffee">☕ Traktir Kopi (Energi 100%)</button>
+        <button class="action-btn secondary" style="width:100%" id="btn-follow-agent">🎥 Ikuti Kamera: OFF</button>
+    </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+window.addEventListener('error', (e) => {
+    const b = document.getElementById('error-banner');
+    b.style.display = 'block';
+    b.textContent = '⚠️ Error: ' + e.message;
+});
+
+function createSoundFX() {
+    let muted = false, ctx = null;
+    function tone(f1, f2, dur, type = 'sine', vol = 0.13) {
+        if (muted) return;
+        try {
+            if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume();
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(f2, ctx.currentTime + dur);
+            gain.gain.setValueAtTime(vol, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + dur);
+        } catch (_) {}
+    }
+    return {
+        toggleMute: () => { muted = !muted; return muted; },
+        pop: () => tone(680, 380, 0.09, 'sine', 0.13),
+        ting: () => tone(880, 1320, 0.16, 'triangle', 0.12),
+        pet: () => tone(520, 780, 0.18, 'sine', 0.13),
+        alert: () => tone(340, 220, 0.22, 'sawtooth', 0.09),
+        shield: () => tone(560, 1120, 0.24, 'triangle', 0.12)
+    };
+}
+
+function spawnFloatPopup(x, y, text) {
+    const el = document.createElement('div');
+    el.className = 'float-popup';
+    el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
+}
+
+function makeWoodTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ECC396'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = 'rgba(198,146,94,0.22)';
+    for (let y = 0; y < 256; y += 14) ctx.fillRect(0, y, 256, 4 + (y % 3));
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+function makeCarpetTexture(baseHex, dotHex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = dotHex;
+    for (let y = 0; y < 128; y += 16) for (let x = (y % 32 === 0 ? 0 : 8); x < 128; x += 16) ctx.fillRect(x, y, 4, 4);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 5); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+function makeSignTexture(label, bgHex) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex; ctx.fillRect(8, 8, 240, 112);
+    ctx.strokeStyle = '#FFF'; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 240, 112);
+    ctx.fillStyle = '#2E3440'; ctx.font = 'bold 48px Segoe UI, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 128, 66);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+function makeCodeScreenTexture(accentHex) {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1E2433'; ctx.fillRect(0, 0, 256, 256);
+    const palette = [accentHex, '#FF9EB5', '#FFE5A5', '#BCECE0', '#C8E4FA'];
+    for (let y = 10; y < 250; y += 16) {
+        const indent = ((y / 16) % 3) * 18, w1 = 42 + ((y * 7) % 85);
+        ctx.fillStyle = palette[(y / 16) % palette.length];
+        ctx.fillRect(14 + indent, y, w1, 8);
+        if (w1 < 95) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(22 + indent + w1, y, 36, 8); }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+function makeKanbanTexture() {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFF'; ctx.fillRect(0, 0, 320, 180);
+    ctx.strokeStyle = '#B8C4DC'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 312, 172);
+    const cols = ['#FFD4B8', '#C8E4FA', '#BCECE0'];
+    for (let col = 0; col < 3; col++) {
+        const cx = 22 + col * 98;
+        ctx.fillStyle = cols[col]; ctx.fillRect(cx, 18, 82, 18);
+        for (let row = 0; row < 3; row++) {
+            if ((col + row) % 2 === 0 || row === 0) {
+                ctx.fillStyle = cols[(col + row) % 3]; ctx.fillRect(cx + 6, 46 + row * 38, 70, 28);
+            }
+        }
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+function buildWorld(scene) {
+    scene.add(new THREE.HemisphereLight(0xFFFDF9, 0xD6D8F0, 1.15));
+    const dir = new THREE.DirectionalLight(0xFFF9EE, 0.95);
+    dir.position.set(22, 32, 18); dir.castShadow = true; dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.near = 5; dir.shadow.camera.far = 85;
+    const d = 24;
+    dir.shadow.camera.left = -d; dir.shadow.camera.right = d; dir.shadow.camera.top = d; dir.shadow.camera.bottom = -d;
+    dir.shadow.bias = -0.0005; scene.add(dir);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), new THREE.MeshStandardMaterial({ color: 0xBDE4D8, roughness: 0.9 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+    const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(96, 0.18, 11), new THREE.MeshStandardMaterial({ color: 0xE6EAF4, roughness: 0.8 }));
+    sidewalk.position.set(0, 0.09, -18); sidewalk.receiveShadow = true; scene.add(sidewalk);
+
+    const road = new THREE.Mesh(new THREE.BoxGeometry(96, 0.12, 7.5), new THREE.MeshStandardMaterial({ color: 0x8D96A8, roughness: 0.85 }));
+    road.position.set(0, 0.06, -18.5); road.receiveShadow = true; scene.add(road);
+
+    for (let x = -40; x <= 40; x += 8) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 0.35), new THREE.MeshBasicMaterial({ color: 0xFFF9EC }));
+        stripe.position.set(x, 0.07, -18.5); scene.add(stripe);
+    }
+
+    const woodTex = makeWoodTexture(), kanbanTex = makeKanbanTexture();
+    const codeTextures = [makeCodeScreenTexture('#90E0EF'), makeCodeScreenTexture('#FFB5E8'), makeCodeScreenTexture('#B5EAD7')];
+    const desks = [], serverLeds = [];
+
+    function createPottedPlant(potColor) {
+        const g = new THREE.Group();
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.55, 16), new THREE.MeshStandardMaterial({ color: potColor, roughness: 0.5 }));
+        pot.position.y = 0.28; pot.castShadow = true; g.add(pot);
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x6BCB9F, roughness: 0.55 });
+        for (const p of [{ x: 0, y: 0.85, z: 0, s: 0.45 }, { x: -0.22, y: 0.72, z: 0.14, s: 0.32 }, { x: 0.22, y: 0.74, z: -0.12, s: 0.34 }]) {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(p.s, 14, 14), leafMat);
+            puff.position.set(p.x, p.y, p.z); puff.castShadow = true; g.add(puff);
+        }
+        return g;
+    }
+
+    function createServerRack(x, z, accentColor) {
+        const g = new THREE.Group();
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.25, 0.95), new THREE.MeshStandardMaterial({ color: 0x3B4252, roughness: 0.45 }));
+        chassis.position.y = 1.12; chassis.castShadow = chassis.receiveShadow = true; g.add(chassis);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 1.0), new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 }));
+        cap.position.y = 2.28; g.add(cap);
+        const ledPalette = [0x5EF2D6, 0xFF9EB5, 0xFFE5A5, 0x90E0EF];
+        for (let row = 0; row < 5; row++) {
+            const slot = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.06), new THREE.MeshStandardMaterial({ color: 0x2E3440, roughness: 0.5 }));
+            slot.position.set(0, 0.45 + row * 0.38, 0.48); g.add(slot);
+            for (let col = 0; col < 3; col++) {
+                const led = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), new THREE.MeshBasicMaterial({ color: ledPalette[(row + col) % ledPalette.length] }));
+                led.position.set(-0.28 + col * 0.18, 0.45 + row * 0.38, 0.52); g.add(led);
+                serverLeds.push({ mesh: led, phase: row * 0.9 + col * 1.4 });
+            }
+        }
+        g.position.set(x, 0.4, z); scene.add(g); return g;
+    }
+
+    function createDesk(pos, accentColor, deskIndex) {
+        const g = new THREE.Group();
+        g.userData = { isDesk: true, deskIndex, level: 1 };
+        const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 1.6), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.45 }));
+        top.position.y = 0.96; top.castShadow = top.receiveShadow = true; g.add(top);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x6C7689, roughness: 0.5 });
+        for (const lp of [{ x: -1.38, z: -0.62 }, { x: 1.38, z: -0.62 }, { x: -1.38, z: 0.62 }, { x: 1.38, z: 0.62 }]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.14), legMat);
+            leg.position.set(lp.x, 0.46, lp.z); leg.castShadow = true; g.add(leg);
+        }
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.35, 0.22), legMat);
+        stand.position.set(0, 1.15, -0.35); g.add(stand);
+        const upgradeProps = new THREE.Group(); upgradeProps.name = 'upgradeProps'; g.add(upgradeProps);
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.32), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.35 }));
+        kb.position.set(0, 1.08, 0.18); g.add(kb);
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.2, 16), new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 }));
+        mug.position.set(1.18, 1.15, 0.25); mug.castShadow = true; g.add(mug);
+        const chairMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.18, 0.82), chairMat);
+        seat.position.set(0, 0.52, 1.05); seat.castShadow = true; g.add(seat);
+        const backRest = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 0.18), chairMat);
+        backRest.position.set(0, 0.92, 1.38); backRest.castShadow = true; g.add(backRest);
+        const basePost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 12), legMat);
+        basePost.position.set(0, 0.25, 1.05); g.add(basePost);
+        g.position.set(pos.x, 0.2, pos.z); return g;
+    }
+
+    function buildRoom(offsetX, offsetZ, roomCode, accentColor, carpetHex) {
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.4, 11.2), new THREE.MeshStandardMaterial({ map: makeCarpetTexture(carpetHex, '#FFFFFF'), roughness: 0.85 }));
+        floor.position.set(offsetX, 0.2, offsetZ); floor.receiveShadow = true; scene.add(floor);
+        const wallT = 0.36, wallH = 1.9;
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xFFF9F0, roughness: 0.55 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 });
+        const backW = new THREE.Mesh(new THREE.BoxGeometry(13.2, wallH, wallT), wallMat);
+        backW.position.set(offsetX, wallH / 2 + 0.2, offsetZ - 5.4); backW.castShadow = backW.receiveShadow = true; scene.add(backW);
+        const backTrim = new THREE.Mesh(new THREE.BoxGeometry(13.26, 0.44, wallT + 0.04), trimMat);
+        backTrim.position.set(offsetX, wallH - 0.08, offsetZ - 5.4); scene.add(backTrim);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshBasicMaterial({ map: makeSignTexture(roomCode, roomCode === '101' ? '#FFD4B8' : '#BCECE0') }));
+        sign.position.set(offsetX, 1.35, offsetZ - 5.19); scene.add(sign);
+        const kanban = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.25), new THREE.MeshBasicMaterial({ map: kanbanTex }));
+        kanban.position.set(offsetX + (roomCode === '101' ? 3.2 : -3.2), 1.32, offsetZ - 5.19); scene.add(kanban);
+        for (const side of [-1, 1]) {
+            const sW = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, 11.2), wallMat);
+            sW.position.set(offsetX + side * 6.45, wallH / 2 + 0.2, offsetZ); sW.castShadow = sW.receiveShadow = true; scene.add(sW);
+            const frontSeg = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.15, wallT), wallMat);
+            frontSeg.position.set(offsetX + side * 4.2, 0.77, offsetZ + 5.4); frontSeg.castShadow = frontSeg.receiveShadow = true; scene.add(frontSeg);
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.65, 0.44), trimMat);
+            pillar.position.set(offsetX + side * 1.9, 1.02, offsetZ + 5.4); pillar.castShadow = true; scene.add(pillar);
+        }
+        [{ x: -3.2, z: -2.2 }, { x: 3.2, z: -2.2 }, { x: -3.2, z: 2.3 }, { x: 3.2, z: 2.3 }].forEach(p => {
+            const desk = createDesk({ x: offsetX + p.x, z: offsetZ + p.z }, accentColor, desks.length);
+            scene.add(desk); desks.push(desk);
+        });
+        const plant = createPottedPlant(accentColor);
+        plant.position.set(offsetX + (roomCode === '101' ? -5.5 : 5.5), 0.4, offsetZ - 4.4); scene.add(plant);
+    }
+
+    buildRoom(-7.5, -4, '101', 0xFFD4B8, '#DCE2F0');
+    buildRoom(7.5, -4, '102', 0xBCECE0, '#DCE8E5');
+    createServerRack(-12.7, -8.2, 0xFFD4B8);
+    createServerRack(12.7, -8.2, 0xBCECE0);
+
+    const corridorFloor = new THREE.Mesh(new THREE.BoxGeometry(26.5, 0.22, 2.2), new THREE.MeshStandardMaterial({ color: 0xEDEFF7, roughness: 0.85 }));
+    corridorFloor.position.set(0, 0.11, 2.3); corridorFloor.receiveShadow = true; scene.add(corridorFloor);
+
+    const lobbyFloor = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.4, 10.2), new THREE.MeshStandardMaterial({ color: 0xF7F1E5, roughness: 0.75 }));
+    lobbyFloor.position.set(-4, 0.2, 7.2); lobbyFloor.receiveShadow = true; scene.add(lobbyFloor);
+
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 2.2), new THREE.MeshStandardMaterial({ color: 0xFF9EB5, roughness: 0.8 }));
+    mat.position.set(-4, 0.42, 10.8); scene.add(mat);
+
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 1.1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.45 }));
+    counter.position.set(-8.2, 0.72, 4.6); counter.castShadow = counter.receiveShadow = true; scene.add(counter);
+
+    const espresso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.65), new THREE.MeshStandardMaterial({ color: 0xFF9EB5, roughness: 0.35 }));
+    espresso.position.set(-8.2, 1.65, 4.6); espresso.castShadow = true; scene.add(espresso);
+
+    const steamParticles = [], steamMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 6; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.09 + (i % 3) * 0.03, 10, 10), steamMat.clone());
+        puff.position.set(-8.2 + ((i % 3) - 1) * 0.14, 2.2 + i * 0.22, 4.6); scene.add(puff);
+        steamParticles.push({ mesh: puff, offset: i * 0.55 });
+    }
+
+    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.55, 1.35), new THREE.MeshStandardMaterial({ color: 0xC8E4FA, roughness: 0.6 }));
+    sofaBase.position.set(-0.4, 0.52, 5.0); sofaBase.castShadow = true; scene.add(sofaBase);
+    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 0.35), new THREE.MeshStandardMaterial({ color: 0xB3D8F7, roughness: 0.6 }));
+    sofaBack.position.set(-0.4, 0.95, 4.5); sofaBack.castShadow = true; scene.add(sofaBack);
+
+    const lobbyPlant = createPottedPlant(0xFFD4B8); lobbyPlant.position.set(2.5, 0.4, 3.6); scene.add(lobbyPlant);
+
+    const restFloor = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.4, 10.2), new THREE.MeshStandardMaterial({ map: makeCarpetTexture('#EEF2FA', '#DCE4F5'), roughness: 0.65 }));
+    restFloor.position.set(9.5, 0.2, 7.2); restFloor.receiveShadow = true; scene.add(restFloor);
+
+    const restWallMat = new THREE.MeshStandardMaterial({ color: 0xE0D4FC, roughness: 0.45 });
+    const restWallNorth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.9, 2.1), restWallMat);
+    restWallNorth.position.set(5.1, 1.15, 3.15); restWallNorth.castShadow = true; scene.add(restWallNorth);
+    const restWallSouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.9, 6.1), restWallMat);
+    restWallSouth.position.set(5.1, 1.15, 9.25); restWallSouth.castShadow = true; scene.add(restWallSouth);
+    const restDoorHeader = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 2.0), restWallMat);
+    restDoorHeader.position.set(5.1, 1.92, 5.2); scene.add(restDoorHeader);
+
+    for (let i = 0; i < 2; i++) {
+        const stall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: 0xFFF9F0, roughness: 0.5 }));
+        stall.position.set(11.3, 1.0, 4.8 + i * 3.2); stall.castShadow = true; scene.add(stall);
+    }
+
+    const car = new THREE.Group();
+    const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 1.45), new THREE.MeshStandardMaterial({ color: 0xFF9EB5, roughness: 0.35 }));
+    carBody.position.y = 0.62; carBody.castShadow = true; car.add(carBody);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.68, 1.25), new THREE.MeshStandardMaterial({ color: 0xFFFDF9, roughness: 0.3 }));
+    cabin.position.set(-0.1, 1.22, 0); cabin.castShadow = true; car.add(cabin);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x2E3440, roughness: 0.7 });
+    for (const wp of [{ x: -0.78, z: -0.75 }, { x: 0.78, z: -0.75 }, { x: -0.78, z: 0.75 }, { x: 0.78, z: 0.75 }]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), wheelMat);
+        w.rotation.x = Math.PI / 2; w.position.set(wp.x, 0.32, wp.z); car.add(w);
+    }
+    car.position.set(-28, 0.12, -18.5); scene.add(car);
+
+    for (let x = -26; x <= 26; x += 13) {
+        const tg = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 12), new THREE.MeshStandardMaterial({ color: 0xA87C56 }));
+        trunk.position.y = 0.7; trunk.castShadow = true; tg.add(trunk);
+        const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 16), new THREE.MeshStandardMaterial({ color: 0x7ED6A8 }));
+        c1.position.y = 2.1; c1.castShadow = true; tg.add(c1);
+        tg.position.set(x, 0, -13.3); scene.add(tg);
+    }
+
+    const clouds = [];
+    for (let i = 0; i < 4; i++) {
+        const cg = new THREE.Group();
+        const cMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.78 });
+        for (const p of [{ x: 0, y: 0, s: 1.1 }, { x: -0.95, y: -0.15, s: 0.8 }, { x: 0.95, y: -0.1, s: 0.85 }]) {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(p.s, 14, 14), cMat);
+            m.position.set(p.x, p.y, 0); cg.add(m);
+        }
+        cg.position.set(-24 + i * 16, 11.5, -10 + (i % 2) * 12); scene.add(cg); clouds.push(cg);
+    }
+
+    function setDeskLevel(deskIndex, level) {
+        const desk = desks[deskIndex]; if (!desk) return;
+        desk.userData.level = level;
+        const propGroup = desk.getObjectByName('upgradeProps'); if (!propGroup) return;
+        while (propGroup.children.length > 0) propGroup.remove(propGroup.children[0]);
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x2E3440, roughness: 0.4 });
+        const screenMat = new THREE.MeshBasicMaterial({ map: codeTextures[(level - 1) % codeTextures.length] });
+        if (level === 1) {
+            const mon = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.82, 0.1), frameMat);
+            mon.position.set(0, 1.55, -0.35); mon.castShadow = true; propGroup.add(mon);
+            const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.68), screenMat);
+            scr.position.set(0, 1.55, -0.29); propGroup.add(scr);
+        } else if (level === 2) {
+            for (const side of [-1, 1]) {
+                const mon = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.1), frameMat);
+                mon.position.set(side * 0.62, 1.55, -0.32); mon.rotation.y = -side * 0.18; mon.castShadow = true; propGroup.add(mon);
+                const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.65), screenMat);
+                scr.position.set(side * 0.61, 1.55, -0.26); scr.rotation.y = -side * 0.18; propGroup.add(scr);
+            }
+        } else {
+            const ultra = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.88, 0.12), frameMat);
+            ultra.position.set(-0.2, 1.58, -0.35); ultra.castShadow = true; propGroup.add(ultra);
+            const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 0.74), screenMat);
+            scr.position.set(-0.2, 1.58, -0.28); propGroup.add(scr);
+            const pc = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.56), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.3 }));
+            pc.position.set(1.22, 1.4, -0.2); pc.castShadow = true; propGroup.add(pc);
+            const rgbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.44), new THREE.MeshBasicMaterial({ color: 0xFF9EB5 }));
+            rgbStrip.position.set(1.0, 1.4, -0.2); propGroup.add(rgbStrip);
+        }
+    }
+
+    desks.forEach((_, idx) => setDeskLevel(idx, 1));
+
+    return {
+        desks, setDeskLevel,
+        update: (dt, elapsed) => {
+            car.position.x += dt * 4.5; if (car.position.x > 34) car.position.x = -34;
+            clouds.forEach((c, i) => {
+                c.position.x += dt * (0.45 + i * 0.12); if (c.position.x > 34) c.position.x = -34;
+                c.position.y = 11.5 + Math.sin(elapsed * 0.8 + i) * 0.25;
+            });
+            codeTextures.forEach((tex, idx) => { tex.offset.y = (elapsed * (0.18 + idx * 0.05)) % 1; });
+            serverLeds.forEach(item => { item.mesh.visible = Math.sin(elapsed * 5.5 + item.phase) > -0.2; });
+            steamParticles.forEach(sp => {
+                const cycle = (elapsed * 0.7 + sp.offset) % 1;
+                sp.mesh.position.y = 2.15 + cycle * 1.15;
+                sp.mesh.position.x = -8.2 + Math.sin(elapsed * 2.5 + sp.offset * 4) * 0.16;
+                const s = 0.7 + cycle * 0.8; sp.mesh.scale.set(s, s, s);
+                sp.mesh.material.opacity = (1 - cycle) * 0.6;
+            });
+        }
+    };
+}
+
+function createPacketSystem(scene) {
+    const packets = [], pulses = [];
+    function spawnPacket(startPos, endPos, colorHex = 0x5EF2D6, onArrive = null) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshBasicMaterial({ color: colorHex })));
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 20), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, side: THREE.DoubleSide, transparent: true, opacity: 0.88 }));
+        halo.rotation.x = -Math.PI / 2; g.add(halo);
+        g.position.copy(startPos); scene.add(g);
+        packets.push({ mesh: g, start: startPos.clone(), end: endPos.clone(), t: 0, duration: 0.85, colorHex, onArrive });
+    }
+    function spawnImpactRing(pos, colorHex) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.45, 24), new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, pos.y + 0.1, pos.z);
+        scene.add(ring); pulses.push({ mesh: ring, t: 0, duration: 0.65 });
+    }
+    return {
+        spawnPacket, spawnImpactRing,
+        update: (dt, elapsed) => {
+            for (let i = packets.length - 1; i >= 0; i--) {
+                const p = packets[i]; p.t += dt / p.duration;
+                const alpha = Math.min(1, p.t);
+                p.mesh.position.lerpVectors(p.start, p.end, alpha);
+                p.mesh.position.y += Math.sin(alpha * Math.PI) * 2.4;
+                p.mesh.rotation.y = elapsed * 6;
+                const s = 1 + Math.sin(alpha * Math.PI) * 0.35; p.mesh.scale.set(s, s, s);
+                if (p.t >= 1) {
+                    spawnImpactRing(p.end, p.colorHex);
+                    if (p.onArrive) p.onArrive();
+                    scene.remove(p.mesh); packets.splice(i, 1);
+                }
+            }
+            for (let i = pulses.length - 1; i >= 0; i--) {
+                const r = pulses[i]; r.t += dt / r.duration;
+                const sc = 1 + r.t * 3.2; r.mesh.scale.set(sc, sc, sc);
+                r.mesh.material.opacity = Math.max(0, 1 - r.t);
+                if (r.t >= 1) {
+                    scene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); pulses.splice(i, 1);
+                }
+            }
+        }
+    };
+}
+
+const AGENT_PROFILES = [
+    { name: 'Gemini Flash', role: 'Orchestrator & Generalist', specialty: 'Routing cerdas, penjelasan teknis, riset & pemecahan masalah umum', color: 0x90E0EF, style: 'catEars', keywords: ['apa', 'jelaskan', 'bandingkan', 'analisis', 'ide', 'strategi', 'gemini'], systemPrompt: 'Kamu adalah Gemini Flash, AI Orchestrator & Generalist utama di Pastel AI Office. Jawab perintah pengguna secara akurat, langsung pada inti jawaban, terstruktur rapi dalam Bahasa Indonesia (kecuali diminta bahasa lain).' },
+    { name: 'Particle-1', role: 'Frontend & UI Crafter', specialty: 'HTML, CSS, Tailwind, React, Next.js UI & animasi interaktif', color: 0xD4C1EC, style: 'beret', keywords: ['ui', 'ux', 'css', 'html', 'react', 'next', 'tailwind', 'komponen', 'tampilan', 'halaman', 'frontend', 'button', 'form', 'landing', 'website'], systemPrompt: 'Kamu adalah Particle-1, Senior Frontend & UI Engineer di Pastel AI Office. Hasilkan kode antarmuka (HTML/CSS/Tailwind/React) yang bersih, modern, responsif, dan siap pakai beserta penjelasan singkat cara menggunakannya.' },
+    { name: 'Flint', role: 'Rapid Builder & CLI', specialty: 'Script otomasi, Bash/WSL, Git, Docker & prototipe cepat', color: 0xFFD4B8, style: 'visor', keywords: ['bash', 'cli', 'terminal', 'git', 'docker', 'wsl', 'linux', 'script', 'deploy', 'vercel', 'cepat', 'install'], systemPrompt: 'Kamu adalah Flint, Rapid Builder & DevOps/CLI Specialist di Pastel AI Office. Berikan perintah terminal, konfigurasi, atau script praktis yang langsung dapat dijalankan tanpa bertele-tele.' },
+    { name: 'Nemotron', role: 'Data, Python & AI Engineer', specialty: 'Python, pengolahan data, algoritma, machine learning & prompt engineering', color: 0xBCECE0, style: 'antenna', keywords: ['python', 'data', 'pandas', 'ai', 'llm', 'rag', 'embedding', 'model', 'dataset', 'algoritma', 'matematika', 'json'], systemPrompt: 'Kamu adalah Nemotron, Senior Data & AI Pipeline Engineer di Pastel AI Office. Berikan solusi Python, pengolahan data, atau arsitektur AI yang presisi, efisien, dan terdokumentasi dengan baik.' },
+    { name: 'Big Pickle', role: 'Backend & Database Architect', specialty: 'REST API, Node.js, PostgreSQL, Supabase, autentikasi & keamanan', color: 0xFFE5A5, style: 'bun', keywords: ['api', 'rest', 'login', 'autentikasi', 'backend', 'database', 'sql', 'postgres', 'postgresql', 'supabase', 'auth', 'server', 'endpoint', 'crud', 'schema', 'node', 'express'], systemPrompt: 'Kamu adalah Big Pickle, Principal Backend & Database Architect di Pastel AI Office. Rancang endpoint API, skema database SQL/Supabase, dan logika server yang aman, scalable, dan siap produksi.' },
+    { name: 'Director', role: 'Lead Reviewer & Strategist', specialty: 'Code review, audit bug/keamanan, PRD, proposal bisnis & dokumen formal', color: 0xFF9EB5, style: 'glasses', keywords: ['review', 'audit', 'bug', 'perbaiki', 'diperbaiki', 'memperbaiki', 'refactor', 'dokumen', 'proposal', 'prd', 'rencana', 'evaluasi', 'keamanan', 'security'], systemPrompt: 'Kamu adalah Director, Principal Technical Reviewer & Strategist di Pastel AI Office. Tinjau secara kritis, temukan celah/bug, perbaiki struktur, dan susun keluaran berkualitas eksekutif yang komprehensif.' },
+    { name: 'RTK Compressor', role: 'Token & Summary Optimizer', specialty: 'Meringkas teks panjang, mengompresi konteks & menyederhanakan kode', color: 0xB5EAD7, style: 'catEars', keywords: ['ringkas', 'ringkasan', 'ringkaskan', 'rangkum', 'rangkuman', 'singkat', 'kompres', 'poin', 'tldr', 'padat'], systemPrompt: 'Kamu adalah RTK Compressor, spesialis efisiensi informasi di Pastel AI Office. Padatkan informasi menjadi poin-poin inti yang sangat jelas, tajam, dan hemat token tanpa menghilangkan fakta penting.' },
+    { name: '9Router Guard', role: 'Reliability & Fallback Shield', specialty: 'Penanganan error, rate limit, retry logic & ketahanan sistem', color: 0xC8E4FA, style: 'antenna', keywords: ['error', '429', 'timeout', 'cors', 'gagal', 'retry', 'fallback', 'debug', 'troubleshoot'], systemPrompt: 'Kamu adalah 9Router Guard, Reliability & Troubleshooting Engineer di Pastel AI Office. Diagnosis akar masalah teknis secara sistematis dan berikan langkah perbaikan yang terverifikasi.' }
+];
+
+const WORKSTATION_SLOTS = [
+    { x: -10.7, z: -5.15, deskIndex: 0 }, { x: -4.3, z: -5.15, deskIndex: 1 },
+    { x: -10.7, z: -0.65, deskIndex: 2 }, { x: 4.3, z: -5.15, deskIndex: 4 },
+    { x: 10.7, z: -5.15, deskIndex: 5 }, { x: 4.3, z: -0.65, deskIndex: 6 },
+    { x: -4.3, z: -0.65, deskIndex: 3 }, { x: 10.7, z: -0.65, deskIndex: 7 }
+];
+
+function buildWaypointsToDestination(homeX, homeZ, destType, slotIdx) {
+    const inRoom101 = homeX < 0, roomAisleX = inRoom101 ? -7.5 : 7.5, pts = [];
+    if (homeZ < -3.0) pts.push({ x: roomAisleX, z: -2.8 });
+    pts.push({ x: roomAisleX, z: 2.3 });
+    if (destType === 'NEED_COFFEE') {
+        if (!inRoom101) { pts.push({ x: 0, z: 2.3 }); pts.push({ x: -7.5, z: 2.3 }); }
+        pts.push({ x: -8.0 + (slotIdx % 3) * 0.9, z: 5.6 });
+    } else {
+        if (inRoom101) pts.push({ x: 0, z: 2.3 });
+        pts.push({ x: 3.8, z: 5.2 }); pts.push({ x: 6.2, z: 5.2 }); pts.push({ x: 8.6 + (slotIdx % 2) * 1.1, z: 5.8 });
+    }
+    return pts;
+}
+
+function buildWaypointsHome(fromType, homeX, homeZ) {
+    const inRoom101 = homeX < 0, roomAisleX = inRoom101 ? -7.5 : 7.5, pts = [];
+    if (fromType === 'NEED_COFFEE') {
+        pts.push({ x: -7.5, z: 2.3 });
+        if (!inRoom101) { pts.push({ x: 0, z: 2.3 }); pts.push({ x: 7.5, z: 2.3 }); }
+    } else {
+        pts.push({ x: 6.2, z: 5.2 }); pts.push({ x: 3.8, z: 5.2 });
+        if (inRoom101) { pts.push({ x: 0, z: 2.3 }); pts.push({ x: -7.5, z: 2.3 }); }
+        else pts.push({ x: 7.5, z: 2.3 });
+    }
+    if (homeZ < -3.0) pts.push({ x: roomAisleX, z: -2.8 });
+    pts.push({ x: homeX, z: homeZ });
+    return pts;
+}
+
+function buildCharacters(scene) {
+    const workers = [];
+    function createWorker(profile, id, slot) {
+        const g = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xFFE6D5, roughness: 0.45 });
+        const outfitMat = new THREE.MeshStandardMaterial({ color: profile.color, roughness: 0.4 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x4A3B32, roughness: 0.5 });
+
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.44, 8, 16), outfitMat);
+        body.position.y = 0.65; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 24, 24), skinMat);
+        head.position.y = 1.48; head.castShadow = true; g.add(head);
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+        hairCap.position.set(0, 1.52, 0.03); g.add(hairCap);
+
+        if (profile.style === 'catEars') {
+            for (const side of [-1, 1]) {
+                const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 12), outfitMat);
+                ear.position.set(side * 0.28, 1.96, 0); ear.rotation.z = -side * 0.25; g.add(ear);
+            }
+        } else if (profile.style === 'beret') {
+            const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.14, 16), outfitMat);
+            beret.position.set(0.08, 1.94, 0); beret.rotation.z = -0.22; g.add(beret);
+        } else if (profile.style === 'bun') {
+            const bun = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), hairMat);
+            bun.position.set(0, 2.02, 0.12); g.add(bun);
+        } else if (profile.style === 'antenna') {
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8), outfitMat);
+            stem.position.set(0, 2.05, 0); g.add(stem);
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshBasicMaterial({ color: 0xFF9EB5 }));
+            orb.position.set(0, 2.2, 0); g.add(orb);
+        }
+
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2E3440 }), cheekMat = new THREE.MeshBasicMaterial({ color: 0xFF9EB5 }), eyes = [];
+        for (const side of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), eyeMat);
+            eye.position.set(side * 0.16, 1.5, -0.44); g.add(eye); eyes.push(eye);
+            const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), cheekMat);
+            cheek.scale.set(1.25, 0.7, 0.5); cheek.position.set(side * 0.25, 1.38, -0.42); g.add(cheek);
+        }
+
+        const arms = [];
+        for (const side of [-1, 1]) {
+            const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.3, 6, 12), outfitMat);
+            arm.position.set(side * 0.43, 0.86, -0.18); arm.castShadow = true; g.add(arm); arms.push(arm);
+        }
+
+        const shieldMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(1.15, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.65),
+            new THREE.MeshBasicMaterial({ color: 0x5EF2D6, transparent: true, opacity: 0.32, wireframe: true })
+        );
+        shieldMesh.position.y = 0.8; shieldMesh.visible = false; g.add(shieldMesh);
+
+        g.position.set(slot.x, 0.35, slot.z);
+        g.userData = {
+            id, type: 'worker', name: profile.name, role: profile.role, specialty: profile.specialty,
+            systemPrompt: profile.systemPrompt, keywords: profile.keywords,
+            homeX: slot.x, homeZ: slot.z, deskIndex: slot.deskIndex,
+            energy: 100 - id * 5, state: 'WORKING', breakOrigin: 'NEED_COFFEE',
+            waypoints: [], stateTimer: 0, shieldTimer: 0,
+            bodyMesh: body, headMesh: head, shieldMesh, eyes, arms
+        };
+        return g;
+    }
+
+    function spawnWorker(index) {
+        if (index >= WORKSTATION_SLOTS.length || workers.length > index) return null;
+        const w = createWorker(AGENT_PROFILES[index % AGENT_PROFILES.length], index, WORKSTATION_SLOTS[index]);
+        scene.add(w); workers.push(w); return w;
+    }
+    for (let i = 0; i < 6; i++) spawnWorker(i);
+
+    function createPet(col) {
+        const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 });
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.36, 8, 12), mat);
+        body.rotation.x = Math.PI / 2; body.position.y = 0.28; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), mat);
+        head.position.set(0, 0.48, 0.28); head.castShadow = true; g.add(head);
+        for (const side of [-1, 1]) {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 8), mat);
+            ear.position.set(side * 0.14, 0.72, 0.28); g.add(ear);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), new THREE.MeshBasicMaterial({ color: 0x2E3440 }));
+            eye.position.set(side * 0.1, 0.52, 0.53); g.add(eye);
+        }
+        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.22, 6, 8), mat);
+        tail.position.set(0, 0.42, -0.34); tail.rotation.x = -0.6; g.add(tail);
+        return g;
+    }
+
+    const cat = createPet(0xFFB88C); cat.position.set(-2.5, 0.4, 8.2); cat.userData = { type: 'pet', name: 'Mochi (Calico)', jumpTimer: 0 }; scene.add(cat);
+    const dog = createPet(0xE8C39E); dog.position.set(-5.6, 0.4, 8.6); dog.userData = { type: 'pet', name: 'Boba (Corgi)', jumpTimer: 0 }; scene.add(dog);
+
+    function followPath(w, dt, elapsed, speed) {
+        const u = w.userData;
+        if (!u.waypoints || u.waypoints.length === 0) return true;
+        const target = u.waypoints[0], dx = target.x - w.position.x, dz = target.z - w.position.z, dist = Math.hypot(dx, dz);
+        if (dist > 0.18) {
+            w.position.x += (dx / dist) * speed * dt; w.position.z += (dz / dist) * speed * dt;
+            w.position.y = 0.35 + Math.abs(Math.sin(elapsed * 11 + u.id)) * 0.12;
+            w.rotation.y = Math.atan2(-dx, -dz);
+            u.bodyMesh.scale.set(1.04, 0.95 + Math.abs(Math.sin(elapsed * 11)) * 0.08, 1.04);
+            u.arms.forEach((arm, idx) => { arm.rotation.x = Math.sin(elapsed * 11 + idx * Math.PI) * 0.45; });
+            return false;
+        }
+        w.position.x = target.x; w.position.z = target.z; u.waypoints.shift();
+        return u.waypoints.length === 0;
+    }
+
+    function updateWorker(w, dt, elapsed) {
+        const u = w.userData; u.stateTimer += dt;
+        if (u.shieldTimer > 0) { u.shieldTimer = Math.max(0, u.shieldTimer - dt); u.shieldMesh.visible = true; u.shieldMesh.rotation.y = elapsed * 2.5; }
+        else u.shieldMesh.visible = false;
+
+        const eyeScaleY = ((elapsed + u.id * 0.7) % 3.6) > 3.45 ? 0.12 : 1.0;
+        u.eyes.forEach(eye => { eye.scale.y = eyeScaleY; });
+
+        if (u.state === 'WORKING' || u.state === 'BUSY_PROMPT') {
+            w.position.x += (u.homeX - w.position.x) * Math.min(1, dt * 8);
+            w.position.z += (u.homeZ - w.position.z) * Math.min(1, dt * 8);
+            w.position.y = 0.35; w.rotation.y += (0 - w.rotation.y) * Math.min(1, dt * 8);
+            const sm = u.state === 'BUSY_PROMPT' ? 1.8 : 1.0;
+            u.bodyMesh.scale.set(1, 1 + Math.sin(elapsed * 5 * sm + u.id) * 0.035, 1);
+            u.headMesh.position.y = 1.48 + Math.sin(elapsed * 5 * sm + u.id) * 0.035;
+            u.headMesh.rotation.y = Math.sin(elapsed * 1.8 * sm + u.id) * 0.16;
+            u.arms.forEach((arm, idx) => { arm.rotation.x = -0.85 + Math.sin(elapsed * 18 * sm + u.id + idx * Math.PI) * 0.32; });
+            if (u.state === 'WORKING') {
+                u.energy = Math.max(15, u.energy - dt * (0.95 + (u.id % 3) * 0.25));
+                if (u.energy <= 20 && u.stateTimer > 12) {
+                    const nextBreak = u.id % 2 === 0 ? 'NEED_COFFEE' : 'RESTROOM_BREAK';
+                    u.state = nextBreak; u.breakOrigin = nextBreak;
+                    u.waypoints = buildWaypointsToDestination(u.homeX, u.homeZ, nextBreak, u.id); u.stateTimer = 0;
+                }
+            }
+        } else if (u.state === 'RATE_LIMITED') {
+            w.position.set(u.homeX, 0.35, u.homeZ); u.headMesh.rotation.y = Math.sin(elapsed * 9) * 0.28;
+            u.arms.forEach(arm => { arm.rotation.x = -0.2; });
+        } else if (u.state === 'NEED_COFFEE' || u.state === 'RESTROOM_BREAK') {
+            if (followPath(w, dt, elapsed, 3.4)) {
+                w.position.y = 0.35; u.bodyMesh.scale.set(1, 1 + Math.sin(elapsed * 6) * 0.04, 1);
+                u.energy = Math.min(100, u.energy + dt * 30);
+                if (u.energy >= 99) { u.state = 'RETURNING'; u.waypoints = buildWaypointsHome(u.breakOrigin, u.homeX, u.homeZ); u.stateTimer = 0; }
+            }
+        } else if (u.state === 'RETURNING') {
+            if (followPath(w, dt, elapsed, 3.8)) { w.position.set(u.homeX, 0.35, u.homeZ); w.rotation.y = 0; u.state = 'WORKING'; u.stateTimer = 0; }
+        } else if (u.state === 'CELEBRATE') {
+            const p = Math.min(1, u.stateTimer / 1.05);
+            w.position.y = 0.35 + Math.sin(p * Math.PI) * 0.85; w.rotation.y = p * Math.PI * 2;
+            u.arms.forEach(arm => { arm.rotation.x = -2.4; });
+            if (p >= 1) { w.position.y = 0.35; w.rotation.y = 0; u.state = 'WORKING'; u.stateTimer = 0; }
+        }
+    }
+
+    return {
+        workers, spawnWorker,
+        recallToDesk: (w) => {
+            if (!w) return;
+            w.userData.waypoints = []; w.userData.energy = Math.max(50, w.userData.energy);
+            w.userData.state = 'BUSY_PROMPT'; w.userData.stateTimer = 0;
+        },
+        update: (dt, elapsed) => {
+            workers.forEach(w => updateWorker(w, dt, elapsed));
+            cat.position.x = -2.5 + Math.sin(elapsed * 0.85) * 2.1;
+            cat.rotation.y = Math.cos(elapsed * 0.85) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+            cat.position.y = cat.userData.jumpTimer > 0 ? (cat.userData.jumpTimer = Math.max(0, cat.userData.jumpTimer - dt), 0.4 + Math.sin((cat.userData.jumpTimer / 0.5) * Math.PI) * 0.65) : 0.4 + Math.abs(Math.sin(elapsed * 5)) * 0.04;
+            dog.position.z = 8.4 + Math.cos(elapsed * 0.95) * 1.4;
+            dog.rotation.y = Math.sin(elapsed * 0.95) >= 0 ? Math.PI : 0;
+            dog.position.y = dog.userData.jumpTimer > 0 ? (dog.userData.jumpTimer = Math.max(0, dog.userData.jumpTimer - dt), 0.4 + Math.sin((dog.userData.jumpTimer / 0.5) * Math.PI) * 0.65) : 0.4 + Math.abs(Math.cos(elapsed * 5)) * 0.04;
+        }
+    };
+}
+
+// ===== 9ROUTER CLIENT =====
+const MAX_TOKENS = 4096, IDLE_TIMEOUT_MS = 60000, RETRY_DELAY_MS = 3000;
+const rememberKey = localStorage.getItem('pastelRouterRememberKey') !== '0';
+const routerState = {
+    baseUrl: localStorage.getItem('pastelRouterUrl') || 'http://127.0.0.1:20128',
+    apiKey: (rememberKey ? localStorage : sessionStorage).getItem('pastelRouterApiKey') || '',
+    status: 'offline', latencyMs: 0, models: [],
+    activeModel: localStorage.getItem('pastelRouterModel') || 'gemini-2.5-flash',
+    fallbackModel: localStorage.getItem('pastelRouterFallback') || '',
+    logs: [], history: []
+};
+
+function buildAuthHeaders(isJson = false) {
+    const h = {};
+    if (isJson) h['Content-Type'] = 'application/json';
+    if (routerState.apiKey.trim()) h['Authorization'] = `Bearer ${routerState.apiKey.trim()}`;
+    return h;
+}
+
+function addTelemetryLog(model, agentName, latency, isError = false) {
+    const now = new Date();
+    const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    routerState.logs.unshift({ ts, model, agentName, latency, isError });
+    if (routerState.logs.length > 8) routerState.logs.pop();
+    const logEl = document.getElementById('telemetry-log');
+    if (logEl) {
+        logEl.innerHTML = routerState.logs.map(i => `<div class="telemetry-item"><span><strong>[${i.ts}]</strong> ${escapeHtml(i.model)} → ${escapeHtml(i.agentName)}</span><span style="color:${i.isError ? '#B4233C' : '#2B8A6E'};font-weight:700">${escapeHtml(i.latency)}</span></div>`).join('');
+    }
+}
+
+function fillSelect(sel, entries, value) {
+    sel.replaceChildren(...entries.map(([val, label]) => new Option(label, val)));
+    sel.value = value;
+}
+
+function populateModelDropdown(list) {
+    const sel = document.getElementById('select-model'); if (!sel) return;
+    const candidates = list.length > 0 ? list : [routerState.activeModel];
+    if (!candidates.includes(routerState.activeModel)) { routerState.activeModel = candidates[0]; localStorage.setItem('pastelRouterModel', routerState.activeModel); }
+    fillSelect(sel, candidates.map(id => [id, id]), routerState.activeModel);
+
+    const backups = [...new Set([...candidates, routerState.fallbackModel].filter(Boolean))];
+    fillSelect(document.getElementById('select-fallback-model'),
+        [['', '— Tanpa cadangan (ulangi model utama sekali) —'], ...backups.map(id => [id, id])], routerState.fallbackModel);
+}
+
+async function probeLocalRouter() {
+    const cleanUrl = routerState.baseUrl.replace(/\/+$/, ''), t0 = performance.now();
+    try {
+        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 3000);
+        const resp = await fetch(`${cleanUrl}/v1/models`, { method: 'GET', headers: buildAuthHeaders(false), signal: controller.signal });
+        clearTimeout(timer);
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        if (resp.ok) {
+            const data = await resp.json();
+            const list = Array.isArray(data.data) ? data.data.map(m => m.id).filter(Boolean) : [];
+            routerState.status = 'online'; routerState.latencyMs = ms; routerState.models = list;
+            populateModelDropdown(list); updateRouterStatusUI(); return 'online';
+        } else if (resp.status === 401 || resp.status === 403) {
+            routerState.status = 'auth'; routerState.latencyMs = ms; updateRouterStatusUI(); return 'auth';
+        }
+    } catch (_) {}
+    routerState.status = 'offline'; routerState.latencyMs = 0; updateRouterStatusUI(); return 'offline';
+}
+
+function updateRouterStatusUI() {
+    const pill = document.getElementById('hud-router-status'), modelInfo = document.getElementById('router-model-info');
+    if (routerState.status === 'online') {
+        pill.className = 'hud-box router-pill online'; pill.textContent = `🟢 9Router (${routerState.latencyMs}ms)`;
+        modelInfo.textContent = `Terhubung ke ${routerState.baseUrl} • ${routerState.models.length > 0 ? routerState.models.length + ' model tersedia' : 'terhubung'}`;
+    } else if (routerState.status === 'auth') {
+        pill.className = 'hud-box router-pill auth'; pill.textContent = '🔑 9Router: Butuh Key';
+        modelInfo.textContent = `Endpoint merespons (${routerState.latencyMs}ms) — masukkan API Key 9Router lalu klik Ping`;
+    } else {
+        pill.className = 'hud-box router-pill offline'; pill.textContent = '🟡 9Router: Offline';
+        modelInfo.textContent = `Tidak dapat menjangkau ${routerState.baseUrl}`;
+    }
+}
+
+async function isRouterReachable() {
+    try {
+        const c = new AbortController(), t = setTimeout(() => c.abort(), 3000);
+        const r = await fetch(`${routerState.baseUrl.replace(/\/+$/, '')}/v1/models`, { headers: buildAuthHeaders(false), signal: c.signal });
+        clearTimeout(t); return r.ok;
+    } catch (_) { return false; }
+}
+
+async function call9RouterChat(messages, { model = routerState.activeModel, signal = null, onDelta = null } = {}) {
+    if (signal?.aborted) return { aborted: true, text: '' };
+    const cleanUrl = routerState.baseUrl.replace(/\/+$/, ''), t0 = performance.now();
+    const controller = new AbortController();
+    const forwardAbort = () => controller.abort();
+    signal?.addEventListener('abort', forwardAbort, { once: true });
+    let timer = null, timedOut = false;
+    // Batas waktu dihitung sejak data terakhir, jadi jawaban panjang tidak terputus
+    const armTimer = () => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; controller.abort(); }, IDLE_TIMEOUT_MS); };
+
+    let text = '', usage = {}, finish = null, respModel = model, sawDone = false, streamError = '', gotResponse = false;
+    const done = (notice = '', interrupted = false) => ({
+        ok: true, text: text.trim(), model: respModel, notice, interrupted,
+        latencyMs: Math.max(1, Math.round(performance.now() - t0)), totalTokens: Number(usage.total_tokens) || 0
+    });
+    const handleLine = (line) => {
+        if (!line.startsWith('data:')) return;
+        const payload = line.slice(5).trim();
+        if (payload === '[DONE]') { sawDone = true; return; }
+        let chunk; try { chunk = JSON.parse(payload); } catch (_) { return; }
+        if (chunk.error) { streamError = String(chunk.error.message || chunk.error); return; }
+        if (chunk.model) respModel = String(chunk.model);
+        if (chunk.usage) usage = chunk.usage;
+        const choice = chunk.choices?.[0];
+        if (choice?.finish_reason) finish = choice.finish_reason;
+        const piece = choice?.delta?.content;
+        if (typeof piece === 'string' && piece) { text += piece; if (onDelta) onDelta(text); }
+    };
+
+    try {
+        armTimer();
+        const resp = await fetch(`${cleanUrl}/v1/chat/completions`, {
+            method: 'POST', headers: buildAuthHeaders(true), signal: controller.signal,
+            body: JSON.stringify({ model, messages, max_tokens: MAX_TOKENS, stream: true })
+        });
+        gotResponse = true;
+        if (!resp.ok) {
+            if (resp.status === 401 || resp.status === 403) {
+                routerState.status = 'auth'; updateRouterStatusUI();
+                return { error: `HTTP ${resp.status}: akses ditolak. Periksa API Key 9Router Anda di tab 📡 9Router.`, retryable: false };
+            }
+            const errBody = await resp.text().catch(() => '');
+            return {
+                error: `HTTP ${resp.status}: ${errBody.slice(0, 200) || resp.statusText}`,
+                rateLimited: resp.status === 429,
+                retryable: resp.status === 429 || resp.status === 408 || resp.status >= 500
+            };
+        }
+        routerState.status = 'online'; routerState.latencyMs = Math.max(1, Math.round(performance.now() - t0)); updateRouterStatusUI();
+
+        if ((resp.headers.get('content-type') || '').includes('application/json')) {
+            const data = await resp.json();
+            text = data.choices?.[0]?.message?.content || ''; usage = data.usage || {};
+            finish = data.choices?.[0]?.finish_reason || 'stop'; respModel = data.model || model;
+        } else {
+            const reader = resp.body.getReader(), decoder = new TextDecoder();
+            let buffer = '';
+            while (!sawDone && !streamError) {
+                const { value, done: eof } = await reader.read();
+                if (eof) break;
+                armTimer();
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split(/\r?\n/); buffer = lines.pop();
+                lines.forEach(handleLine);
+            }
+            handleLine(buffer + decoder.decode());
+            reader.cancel().catch(() => {});
+        }
+
+        if (!text.trim()) return { error: streamError || 'Model tidak mengirim teks jawaban.', retryable: true };
+        if (streamError) return done(`Aliran jawaban terputus: ${streamError}`, true);
+        if (finish === 'length') return done(`Jawaban terpotong karena mencapai batas ${MAX_TOKENS} token. Aktifkan "Konteks" lalu minta "lanjutkan".`);
+        if (!finish && !sawDone) return done('Koneksi berakhir sebelum jawaban selesai.', true);
+        return done();
+    } catch (err) {
+        if (signal?.aborted) return { aborted: true, text: text.trim(), model: respModel };
+        const reason = timedOut ? `Tidak ada data dari model selama ${IDLE_TIMEOUT_MS / 1000} detik.` : `Gagal terhubung ke ${cleanUrl} (${err.message || 'Network/CORS'}).`;
+        if (text.trim()) return done(`Aliran jawaban terputus. ${reason}`, true);
+        // 9Router 0.5.123 mengirim sebagian balasan 429 tanpa header CORS, sehingga browser
+        // hanya melihat "Failed to fetch". Jika router masih menjawab, anggap model ini ditolak.
+        if (!gotResponse && !timedOut && await isRouterReachable()) {
+            return { error: `9Router aktif, tetapi permintaan ke ${model} gagal dan browser tidak bisa membaca detailnya (biasanya semua akun model ini sedang kena limit / 429).`, reason: 'kemungkinan 429', retryable: true };
+        }
+        return { error: reason, retryable: timedOut };
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', forwardAbort);
+    }
+}
+
+// ===== SAFE MARKDOWN, TABLE & CODE RENDERER =====
+function escapeHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderDeliverableMarkdown(rawText) {
+    const codeBlocks = [];
+    const stash = (lang, code) => {
+        codeBlocks.push({ lang: lang || 'code', code: code.replace(/\n$/, '') });
+        return `\n@@CODEBLOCK_${codeBlocks.length - 1}@@\n`;
+    };
+    let text = String(rawText || '').replace(/\r\n/g, '\n')
+        .replace(/```([a-zA-Z0-9_.+#-]*)[ \t]*\n?([\s\S]*?)```/g, (_, lang, code) => stash(lang, code))
+        .replace(/```([a-zA-Z0-9_.+#-]*)[ \t]*\n?([\s\S]*)$/, (_, lang, code) => stash(lang, code));
+
+    text = escapeHtml(text);
+    text = text.replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>');
+    text = text.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+    text = text.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+    text = text.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+    const lines = text.split('\n');
+    let html = '', listTag = '', tableRows = [];
+    const flushList = () => { if (listTag) { html += `</${listTag}>`; listTag = ''; } };
+    const flushTable = () => {
+        if (tableRows.length === 0) return;
+        const cleanRows = tableRows.filter(r => !/^\|?[\s:-]+\|[\s|:-]*$/.test(r));
+        if (cleanRows.length > 0) {
+            html += '<table>';
+            cleanRows.forEach((row, rIdx) => {
+                const cells = row.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                const tag = rIdx === 0 ? 'th' : 'td';
+                html += '<tr>' + cells.map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
+            });
+            html += '</table>';
+        }
+        tableRows = [];
+    };
+
+    for (const line of lines) {
+        const t = line.trim();
+        if (t.startsWith('|') && t.endsWith('|')) {
+            flushList(); tableRows.push(t); continue;
+        }
+        flushTable();
+
+        if (t.startsWith('@@CODEBLOCK_')) {
+            flushList(); html += t;
+        } else if (/^[-*•]\s+/.test(t)) {
+            if (listTag !== 'ul') { flushList(); html += '<ul>'; listTag = 'ul'; }
+            html += `<li>${t.replace(/^[-*•]\s+/, '')}</li>`;
+        } else if (/^\d+\.\s+/.test(t)) {
+            if (listTag !== 'ol') { flushList(); html += '<ol>'; listTag = 'ol'; }
+            html += `<li>${t.replace(/^\d+\.\s+/, '')}</li>`;
+        } else if (t.startsWith('<h')) {
+            flushList(); html += t;
+        } else if (t === '') {
+            flushList();
+        } else {
+            flushList(); html += `<p>${t}</p>`;
+        }
+    }
+    flushList(); flushTable();
+
+    html = html.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idxStr) => {
+        const block = codeBlocks[Number(idxStr)];
+        return `<div class="code-wrap"><div class="code-top"><span>${escapeHtml(block.lang)}</span><button class="code-copy-mini" data-code-idx="${idxStr}">Salin Kode</button></div><pre><code>${escapeHtml(block.code)}</code></pre></div>`;
+    });
+    return { html, codeBlocks };
+}
+
+// ===== MAIN INITIALIZATION =====
+const saved = JSON.parse(localStorage.getItem('pastelOfficeTycoonV3') || 'null');
+const gameState = {
+    money: saved?.money ?? 1500, tokens: saved?.tokens ?? 250,
+    level: saved?.level ?? 1, gems: saved?.gems ?? 5,
+    incomePer30s: 100, currentRate: 250, gameMinutes: 9 * 60, isPaused: false
+};
+
+const sound = createSoundFX();
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xE8ECF8);
+const aspect = window.innerWidth / window.innerHeight, frustum = 14.5;
+const camera = new THREE.OrthographicCamera(-frustum * aspect, frustum * aspect, frustum, -frustum, 0.1, 120);
+camera.position.set(20, 20, 20); camera.lookAt(0, 0, -1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI / 2.25; controls.minPolarAngle = Math.PI / 5;
+controls.minZoom = 0.55; controls.maxZoom = 2.2; controls.target.set(0, 0, -1);
+
+const world = buildWorld(scene);
+const packetFX = createPacketSystem(scene);
+const characters = buildCharacters(scene);
+
+if (saved?.workerCount && saved.workerCount > 6) {
+    for (let i = 6; i < saved.workerCount; i++) characters.spawnWorker(i);
+}
+if (Array.isArray(saved?.deskLevels)) {
+    saved.deskLevels.forEach((lvl, idx) => world.setDeskLevel(idx, lvl || 1));
+}
+
+function syncTargetAgentDropdown() {
+    const sel = document.getElementById('select-target-agent');
+    const prev = sel.value || 'auto';
+    sel.innerHTML = `<option value="auto">🤖 Auto-Route</option>` +
+        characters.workers.map((w, idx) => `<option value="${idx}">${w.userData.name} (${w.userData.role})</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+syncTargetAgentDropdown();
+
+let cameraTargetGoal = null, followWorker = null;
+const isNarrow = () => window.matchMedia('(max-width: 640px)').matches;
+const fitZoom = () => Math.min(1, Math.max(0.55, (window.innerWidth / window.innerHeight) / 0.9));
+camera.zoom = fitZoom(); camera.updateProjectionMatrix();
+function setFollowWorker(w) {
+    followWorker = w;
+    const btn = document.getElementById('btn-follow-agent');
+    if (btn) btn.textContent = followWorker ? '🎥 Ikuti Kamera: ON' : '🎥 Ikuti Kamera: OFF';
+}
+function focusCameraAt(x, z) { setFollowWorker(null); cameraTargetGoal = new THREE.Vector3(x, 0, z); }
+function resetCamera() {
+    setFollowWorker(null); camera.position.set(20, 20, 20); camera.zoom = fitZoom();
+    camera.updateProjectionMatrix(); cameraTargetGoal = new THREE.Vector3(0, 0, -1);
+}
+controls.addEventListener('start', () => { if (followWorker) setFollowWorker(null); });
+
+let selectedWorker = null;
+function openAgentCard(w) {
+    selectedWorker = w;
+    if (isNarrow()) document.getElementById('output-panel').classList.remove('open');
+    document.getElementById('agent-name').textContent = w.userData.name;
+    document.getElementById('agent-role').textContent = w.userData.role;
+    document.getElementById('agent-specialty').textContent = `Keahlian: ${w.userData.specialty}`;
+    document.getElementById('agent-card').classList.add('open');
+    document.getElementById('btn-follow-agent').textContent = (followWorker === w) ? '🎥 Ikuti Kamera: ON' : '🎥 Ikuti Kamera: OFF';
+    updateUI();
+}
+
+// Kata umum bernilai 1, kata yang khas untuk satu bidang bernilai 2
+const WEAK_KEYWORDS = new Set(['apa', 'jelaskan', 'bandingkan', 'analisis', 'ide', 'strategi', 'script', 'cepat', 'install', 'ai', 'model', 'data', 'form', 'halaman', 'server', 'button', 'next']);
+function hasKeyword(text, kw) {
+    // Cocokkan kata utuh, supaya "rapi" tidak dianggap "api"
+    return new RegExp(`(^|[^a-z0-9])${kw}(nya|s)?(?![a-z0-9])`).test(text);
+}
+function selectSpecialistForPrompt(promptText, targetChoice) {
+    if (targetChoice !== 'auto') {
+        const idx = Number(targetChoice);
+        if (characters.workers[idx]) return characters.workers[idx];
+    }
+    const lower = promptText.toLowerCase();
+    let bestWorker = characters.workers[0], bestScore = 0;
+    for (const w of characters.workers) {
+        let score = 0;
+        for (const kw of (w.userData.keywords || [])) if (hasKeyword(lower, kw)) score += WEAK_KEYWORDS.has(kw) ? 1 : 2;
+        if (score > bestScore) { bestScore = score; bestWorker = w; }
+    }
+    return bestWorker;
+}
+
+let currentDeliverable = null;
+const noticeHtml = (notice) => notice ? `<div class="run-notice">⚠️ ${escapeHtml(notice)}</div>` : '';
+const promptChip = (label) => `<div class="prompt-chip-box"><strong>Perintah Anda:</strong> ${escapeHtml(label)}</div>`;
+
+function bindCodeCopy(root, codeBlocks) {
+    root.querySelectorAll('.code-copy-mini').forEach(btn => {
+        btn.onclick = () => {
+            const b = codeBlocks[Number(btn.dataset.codeIdx)];
+            if (b) { navigator.clipboard.writeText(b.code); btn.textContent = '✓ Tersalin'; setTimeout(() => { btn.textContent = 'Salin Kode'; }, 1500); }
+        };
+    });
+}
+
+function displayDeliverable(item, { open = true } = {}) {
+    currentDeliverable = item;
+    if (open) document.getElementById('output-panel').classList.add('open');
+    document.getElementById('out-title').textContent = `📋 ${item.agentName} — ${item.role}`;
+    document.getElementById('out-subtitle').textContent = `Model: ${item.model} • ${item.modeLabel}`;
+    document.getElementById('out-meta').innerHTML = `<span>⏱️ Waktu: <strong>${escapeHtml(item.latencyStr)}</strong></span><span>🪙 Token: <strong>${escapeHtml(item.totalTokens || '—')}</strong></span>`;
+    const rendered = renderDeliverableMarkdown(item.output);
+    const bodyEl = document.getElementById('out-body');
+    bodyEl.innerHTML = `${promptChip(item.prompt)}${noticeHtml(item.notice)}<div>${rendered.html}</div>`;
+    bindCodeCopy(bodyEl, rendered.codeBlocks);
+    bodyEl.scrollTop = 0;
+}
+
+// Tampilan sementara saat jawaban masih mengalir
+function createLiveView(label) {
+    const body = document.getElementById('out-body');
+    body.innerHTML = `${promptChip(label)}<p class="live-status"></p><div></div>`;
+    const statusEl = body.querySelector('.live-status'), outEl = body.lastElementChild;
+    let latest = '', timer = null;
+    const paint = () => {
+        timer = null;
+        const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
+        const rendered = renderDeliverableMarkdown(latest);
+        outEl.innerHTML = rendered.html; bindCodeCopy(outEl, rendered.codeBlocks);
+        if (nearBottom) body.scrollTop = body.scrollHeight;
+    };
+    return {
+        status: (msg) => { statusEl.textContent = msg; },
+        text: (t) => { latest = t; if (!timer) timer = setTimeout(paint, 120); },
+        clear: () => { latest = ''; clearTimeout(timer); timer = null; outEl.innerHTML = ''; }
+    };
+}
+
+// ===== RIWAYAT (tersimpan di browser) =====
+const HISTORY_KEY = 'pastelHistoryV1', HISTORY_MAX = 15;
+
+function saveHistory() {
+    const list = routerState.history.slice();
+    while (list.length > 0) {
+        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); return; }
+        catch (_) { list.pop(); } // penyimpanan penuh: buang yang paling lama
+    }
+    localStorage.removeItem(HISTORY_KEY);
+}
+
+function renderHistoryOptions() {
+    const sel = document.getElementById('select-history'), list = routerState.history;
+    if (list.length === 0) { sel.replaceChildren(new Option('Riwayat (0)', '')); return; }
+    const options = list.map((h, i) => new Option(`#${list.length - i} ${h.agentName}: ${h.prompt.length > 26 ? h.prompt.slice(0, 26) + '...' : h.prompt}`, String(i)));
+    sel.replaceChildren(...options, new Option('🗑️ Hapus semua riwayat', 'clear'));
+    sel.value = '0';
+}
+
+function recordHistory(item) {
+    routerState.history.unshift(item);
+    if (routerState.history.length > HISTORY_MAX) routerState.history.pop();
+    saveHistory(); renderHistoryOptions();
+}
+
+function loadHistory() {
+    try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        if (Array.isArray(list)) routerState.history = list.filter(h => h && typeof h.prompt === 'string' && typeof h.output === 'string' && typeof h.agentName === 'string').slice(0, HISTORY_MAX);
+    } catch (_) {}
+    renderHistoryOptions();
+    if (routerState.history[0]) displayDeliverable(routerState.history[0], { open: false });
+}
+
+// ===== EKSEKUSI =====
+let activeRun = null;
+
+function setRunningUI(running) {
+    const runBtn = document.getElementById('btn-run-prompt');
+    runBtn.textContent = running ? '⏹️ Stop' : '🚀 Jalankan';
+    runBtn.classList.toggle('stop', running);
+    for (const id of ['btn-copy-output', 'btn-download-output', 'btn-review-director', 'btn-compress-rtk', 'select-history']) document.getElementById(id).disabled = running;
+}
+
+function setWorkerState(w, state) { w.userData.state = state; w.userData.stateTimer = 0; }
+
+function popupAtWorker(w, message) {
+    const v = new THREE.Vector3(w.position.x, w.position.y + 1.9, w.position.z).project(camera);
+    spawnFloatPopup((v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight - 16, message);
+}
+
+function sleep(ms, signal) {
+    return new Promise(resolve => {
+        const t = setTimeout(resolve, ms);
+        signal.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+    });
+}
+
+// Satu percobaan ke model utama; jika gagal sementara, satu percobaan lagi ke model cadangan
+async function callWithFallback(messages, agent, signal, live) {
+    const primary = routerState.activeModel;
+    const first = await call9RouterChat(messages, { model: primary, signal, onDelta: live.text });
+    if (first.ok || first.aborted || !first.retryable) return first;
+
+    const next = routerState.fallbackModel || primary;
+    const reason = first.rateLimited ? 'HTTP 429' : (first.reason || first.error.slice(0, 80));
+    addTelemetryLog(primary, agent.userData.name, first.rateLimited ? '429' : 'Gagal', true);
+    setWorkerState(agent, 'RATE_LIMITED'); sound.alert();
+    const guard = characters.workers.find(w => w.userData.name === '9Router Guard') || characters.workers[0];
+    guard.userData.shieldTimer = 3.2;
+    live.clear(); live.status(`🛡️ ${primary} gagal (${reason}). Mencoba ${next}...`);
+    if (next === primary) await sleep(RETRY_DELAY_MS, signal);
+    if (signal.aborted) return { aborted: true, text: '' };
+
+    setWorkerState(agent, 'BUSY_PROMPT'); sound.shield();
+    const second = await call9RouterChat(messages, { model: next, signal, onDelta: live.text });
+    if (second.ok) {
+        gameState.gems += 1;
+        const note = next === primary ? `Percobaan pertama gagal (${reason}); berhasil saat diulang.` : `Model ${primary} gagal (${reason}); dijawab oleh model cadangan ${next}.`;
+        second.notice = [note, second.notice].filter(Boolean).join(' ');
+    } else if (!second.aborted) {
+        second.error = `${first.error} — Percobaan kedua (${next}) juga gagal: ${second.error}`;
+    }
+    return second;
+}
+
+async function executeUserPrompt({ prompt = null, worker = null, mode = null, label = null, systemPrompt = null } = {}) {
+    const inputEl = document.getElementById('prompt-input');
+    const fromInput = prompt === null;
+    const promptText = (fromInput ? inputEl.value : prompt).trim();
+    if (!promptText) { inputEl.focus(); return; }
+    if (activeRun) { spawnFloatPopup(window.innerWidth / 2, window.innerHeight / 2, '⏳ Masih ada tugas berjalan. Tunggu atau tekan Stop.'); return; }
+
+    if (!routerState.apiKey.trim() && routerState.status === 'auth') {
+        if (!document.getElementById('drawer-missions').classList.contains('open')) toggleDrawer('drawer-missions');
+        document.getElementById('mission-text').className = 'mission-box error';
+        document.getElementById('mission-text').innerHTML = '<strong>[API Key Dibutuhkan]</strong><br>🔑 Tempel API Key 9Router di atas terlebih dahulu agar perintah dapat dijalankan.';
+        return;
+    }
+
+    const targetChoice = document.getElementById('select-target-agent').value;
+    const execMode = mode || document.getElementById('select-exec-mode').value;
+    const useMemory = fromInput && document.getElementById('chk-memory-context').checked;
+    const shownPrompt = label || promptText;
+
+    const routerAgent = characters.workers[0];
+    const specialist = worker || selectSpecialistForPrompt(promptText, targetChoice);
+    const director = characters.workers.find(w => w.userData.name === 'Director') || routerAgent;
+
+    const messages = [{ role: 'system', content: systemPrompt || specialist.userData.systemPrompt }];
+    if (useMemory && currentDeliverable) {
+        messages.push({ role: 'user', content: `Konteks tugas sebelumnya: ${currentDeliverable.prompt}` });
+        messages.push({ role: 'assistant', content: currentDeliverable.output.slice(-6000) });
+    }
+    messages.push({ role: 'user', content: promptText });
+
+    const run = new AbortController();
+    activeRun = run; setRunningUI(true);
+    if (fromInput) { inputEl.value = ''; inputEl.style.height = '42px'; }
+    const restoreInput = () => { if (fromInput && !inputEl.value) inputEl.value = promptText; };
+
+    try {
+        characters.recallToDesk(specialist);
+        focusCameraAt(specialist.position.x, specialist.position.z);
+        document.getElementById('output-panel').classList.add('open');
+        document.getElementById('out-title').textContent = `⚡ ${specialist.userData.name} sedang bekerja...`;
+        document.getElementById('out-subtitle').textContent = `Merutekan via ${routerState.activeModel}...`;
+        document.getElementById('out-meta').innerHTML = `<span>Status: <strong>Memproses di 9Router</strong></span><span>Mode: <strong>${execMode === 'pipeline' ? 'Multi-Agent Pipeline' : 'Single Agent'}</strong></span>`;
+        let live = createLiveView(shownPrompt);
+        live.status(`📡 Paket dikirim ke ${specialist.userData.name} (${specialist.userData.role})...`);
+
+        const serverPos = new THREE.Vector3(-12.7, 2.3, -8.2);
+        const routerPos = new THREE.Vector3(routerAgent.position.x, routerAgent.position.y + 1.7, routerAgent.position.z);
+        const specPos = new THREE.Vector3(specialist.position.x, specialist.position.y + 1.6, specialist.position.z);
+        packetFX.spawnPacket(serverPos, routerPos, 0x90E0EF, () => {
+            if (specialist !== routerAgent) packetFX.spawnPacket(routerPos, specPos, 0x5EF2D6);
+        });
+
+        const res1 = await callWithFallback(messages, specialist, run.signal, live);
+
+        if (!res1.ok && !(res1.aborted && res1.text)) {
+            setWorkerState(specialist, 'WORKING'); restoreInput();
+            if (res1.aborted) {
+                document.getElementById('out-title').textContent = '⏹️ Dibatalkan';
+                document.getElementById('out-body').innerHTML = `${promptChip(shownPrompt)}<p>Tugas dihentikan sebelum ada jawaban.</p>`;
+            } else {
+                sound.alert();
+                addTelemetryLog(routerState.activeModel, specialist.userData.name, 'Error', true);
+                document.getElementById('out-title').textContent = '❌ Gagal Memproses Perintah';
+                document.getElementById('out-body').innerHTML = `${promptChip(shownPrompt)}<div class="mission-box error"><strong>Error 9Router:</strong><br>${escapeHtml(res1.error)}</div>`;
+            }
+            return;
+        }
+
+        let finalOutput = res1.text, finalModel = res1.model || routerState.activeModel, totalLatency = res1.latencyMs || 0, totalTokens = res1.totalTokens || 0;
+        let finalAgent = specialist, modeLabel = 'Single Agent';
+        const notices = [res1.aborted ? 'Dihentikan oleh Anda; jawaban belum lengkap.' : res1.notice];
+
+        if (execMode === 'pipeline' && director !== specialist && !res1.aborted) {
+            if (res1.interrupted) {
+                modeLabel = 'Pipeline (review dilewati)'; notices.push('Review Director dilewati karena draf belum lengkap.');
+            } else {
+                setWorkerState(specialist, 'WORKING');
+                characters.recallToDesk(director); focusCameraAt(director.position.x, director.position.z);
+                document.getElementById('out-title').textContent = `🧐 ${director.userData.name} meninjau hasil ${specialist.userData.name}...`;
+                live = createLiveView(shownPrompt);
+                live.status(`🔄 Tahap 1 selesai oleh ${specialist.userData.name}. Kini ${director.userData.name} menyempurnakan hasil akhir...`);
+                packetFX.spawnPacket(specPos, new THREE.Vector3(director.position.x, director.position.y + 1.6, director.position.z), 0xFF9EB5);
+
+                const res2 = await callWithFallback([
+                    { role: 'system', content: director.userData.systemPrompt },
+                    { role: 'user', content: `Perintah asli pengguna:\n"${promptText}"\n\nDraf awal dari ${specialist.userData.name}:\n${res1.text}\n\nTugasmu: Tinjau, perbaiki jika ada kekurangan atau bug, dan sajikan versi final terbaik secara langsung.` }
+                ], director, run.signal, live);
+
+                if (res2.ok && !res2.interrupted) {
+                    finalOutput = res2.text; finalModel = res2.model; totalLatency += res2.latencyMs; totalTokens += res2.totalTokens;
+                    finalAgent = director; modeLabel = `Pipeline (${specialist.userData.name} → Director)`;
+                    notices.push(res2.notice);
+                } else {
+                    setWorkerState(director, 'WORKING'); sound.alert();
+                    modeLabel = 'Pipeline (review tidak selesai)';
+                    const why = res2.aborted ? 'dihentikan oleh Anda' : (res2.error || res2.notice);
+                    notices.push(`Review Director tidak selesai (${why}). Yang ditampilkan adalah draf dari ${specialist.userData.name}.`);
+                }
+            }
+        }
+
+        setWorkerState(finalAgent, res1.aborted ? 'WORKING' : 'CELEBRATE');
+        if (specialist !== finalAgent) setWorkerState(specialist, 'WORKING');
+
+        if (!res1.aborted) {
+            const earnedTokens = totalTokens > 0 ? Math.max(80, totalTokens) : 200;
+            gameState.tokens += earnedTokens; gameState.money += Math.max(120, Math.round(earnedTokens * 0.4)); gameState.gems += 1;
+            sound.ting(); popupAtWorker(finalAgent, `✅ Selesai! +${earnedTokens} ✨`);
+        }
+
+        const latencyStr = totalLatency ? `${(totalLatency / 1000).toFixed(2)}s` : '—';
+        const item = { prompt: shownPrompt, output: finalOutput, agentName: finalAgent.userData.name, role: finalAgent.userData.role, model: finalModel, latencyStr, totalTokens, modeLabel, notice: notices.filter(Boolean).join(' ') };
+        recordHistory(item); displayDeliverable(item); addTelemetryLog(finalModel, finalAgent.userData.name, latencyStr, false); updateUI();
+    } catch (err) {
+        restoreInput();
+        document.getElementById('out-title').textContent = '❌ Terjadi kesalahan';
+        document.getElementById('out-body').innerHTML = `<div class="mission-box error">${escapeHtml(err.message || err)}</div>`;
+    } finally {
+        // Tidak boleh ada agen yang tertinggal dalam status sibuk
+        characters.workers.forEach(w => { if (w.userData.state === 'BUSY_PROMPT') setWorkerState(w, 'WORKING'); });
+        for (const w of [specialist, director]) if (w.userData.state === 'RATE_LIMITED') setWorkerState(w, 'WORKING');
+        activeRun = null; setRunningUI(false);
+    }
+}
+
+function triggerIncident429(targetWorker = null) {
+    const candidates = characters.workers.filter(w => w.userData.state === 'WORKING' && w.userData.id !== 0);
+    const victim = targetWorker || candidates[Math.floor(Math.random() * candidates.length)];
+    if (!victim) return;
+    victim.userData.state = 'RATE_LIMITED'; victim.userData.stateTimer = 0; sound.alert();
+    const guard = characters.workers.find(w => w.userData.name === '9Router Guard') || characters.workers[0];
+    if (guard) guard.userData.shieldTimer = 3.2;
+    addTelemetryLog('HTTP 429', `${victim.userData.name} → Fallback`, 'Failover', true);
+
+    setTimeout(() => {
+        if (victim.userData.state !== 'RATE_LIMITED') return;
+        const start = new THREE.Vector3(guard.position.x, guard.position.y + 1.8, guard.position.z);
+        const end = new THREE.Vector3(victim.position.x, victim.position.y + 1.6, victim.position.z);
+        packetFX.spawnPacket(start, end, 0xFFE5A5, () => {
+            victim.userData.state = 'WORKING'; victim.userData.stateTimer = 0; sound.shield();
+            const tempV = end.clone().project(camera);
+            spawnFloatPopup((tempV.x * 0.5 + 0.5) * window.innerWidth, (-tempV.y * 0.5 + 0.5) * window.innerHeight - 16, '🛡️ Simulasi fallback');
+            updateUI();
+        });
+    }, 1300);
+}
+
+function updateUI() {
+    document.getElementById('hud-level').textContent = `Lv.${gameState.level}`;
+    document.getElementById('hud-money').textContent = '$' + Math.floor(gameState.money).toLocaleString();
+    document.getElementById('hud-rate').textContent = `+$${gameState.currentRate}/30s`;
+    document.getElementById('hud-tokens').textContent = Math.floor(gameState.tokens).toLocaleString();
+    document.getElementById('hud-gems').textContent = gameState.gems;
+
+    const hrs = String(Math.floor(gameState.gameMinutes / 60)).padStart(2, '0');
+    const mins = String(Math.floor(gameState.gameMinutes % 60)).padStart(2, '0');
+    document.getElementById('hud-clock').textContent = `${hrs}:${mins}`;
+
+    const nextDeskIdx = world.desks.findIndex(d => d.userData.level < 3);
+    const btnDesk = document.getElementById('btn-upgrade-desk');
+    if (nextDeskIdx === -1) {
+        btnDesk.textContent = 'MAX'; btnDesk.disabled = true;
+        document.getElementById('desk-upgrade-info').textContent = 'Semua 8 meja sudah Level 3!';
+    } else {
+        const nextLvl = world.desks[nextDeskIdx].userData.level + 1, cost = nextLvl * 350;
+        btnDesk.textContent = `$${cost}`; btnDesk.disabled = gameState.money < cost;
+        document.getElementById('desk-upgrade-info').textContent = `Meja #${nextDeskIdx + 1} → Level ${nextLvl}`;
+    }
+
+    const count = characters.workers.length, btnHire = document.getElementById('btn-hire-worker');
+    document.getElementById('worker-hire-info').textContent = `${count} / 8 Agen Aktif`;
+    if (count >= 8) { btnHire.textContent = 'PENUH'; btnHire.disabled = true; }
+    else { const hireCost = 500 + (count - 6) * 300; btnHire.textContent = `$${hireCost}`; btnHire.disabled = gameState.money < hireCost; }
+
+    const teamList = document.getElementById('team-list');
+    if (teamList.children.length !== characters.workers.length) {
+        teamList.innerHTML = characters.workers.map((w, idx) => `<div class="team-card" data-worker-idx="${idx}"><div><div style="font-weight:700;font-size:.84rem">${w.userData.name} <span style="font-weight:600;color:#2B8A6E">(${w.userData.role})</span></div><div style="font-size:.71rem;color:var(--gray)">${w.userData.specialty}</div></div><span class="team-energy" style="font-size:.72rem;font-weight:700"></span></div>`).join('');
+    }
+    teamList.querySelectorAll('.team-energy').forEach((el, idx) => { el.textContent = `${Math.round(characters.workers[idx].userData.energy)}%`; });
+
+    if (selectedWorker) {
+        const e = Math.round(selectedWorker.userData.energy);
+        document.getElementById('agent-energy-val').textContent = `${e}%`;
+        document.getElementById('agent-energy-bar').style.width = `${e}%`;
+    }
+}
+
+const bubbleLayer = document.createElement('div'); document.body.appendChild(bubbleLayer);
+const bubbles = new Map();
+const stateIcons = { WORKING: '💻 Siap Tugas', BUSY_PROMPT: '⚡ Memproses Prompt...', NEED_COFFEE: '☕ Ngopi', RESTROOM_BREAK: '🚻 Istirahat', RETURNING: '👟 Kembali', CELEBRATE: '🎉 Tugas Selesai!', RATE_LIMITED: '⚠️ 429 Limit' };
+
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    for (const hit of raycaster.intersectObjects(scene.children, true)) {
+        let obj = hit.object;
+        while (obj) {
+            if (obj.userData?.type === 'worker') { sound.pop(); focusCameraAt(obj.position.x, obj.position.z); openAgentCard(obj); return; }
+            if (obj.userData?.type === 'pet') { sound.pet(); obj.userData.jumpTimer = 0.5; gameState.gems += 1; spawnFloatPopup(e.clientX, e.clientY - 24, '♥ +1 Gem'); updateUI(); return; }
+            if (obj.userData?.isDesk) { sound.pop(); focusCameraAt(obj.position.x, obj.position.z); return; }
+            obj = obj.parent;
+        }
+    }
+});
+
+const drawers = ['drawer-upgrade', 'drawer-missions', 'drawer-team'];
+function closeAllDrawers() { drawers.forEach(id => document.getElementById(id).classList.remove('open')); }
+function toggleDrawer(id) {
+    sound.pop();
+    const target = document.getElementById(id), wasOpen = target.classList.contains('open');
+    closeAllDrawers();
+    if (!wasOpen) target.classList.add('open');
+    updateUI();
+}
+
+document.getElementById('team-list').onclick = (e) => {
+    const card = e.target.closest('.team-card'); if (!card) return;
+    const w = characters.workers[Number(card.dataset.workerIdx)];
+    if (w) { sound.pop(); focusCameraAt(w.position.x, w.position.z); openAgentCard(w); closeAllDrawers(); }
+};
+
+document.getElementById('dock-output').onclick = () => {
+    sound.pop(); closeAllDrawers();
+    const opened = document.getElementById('output-panel').classList.toggle('open');
+    if (opened && isNarrow()) closeAgentCard();
+};
+document.getElementById('close-output-panel').onclick = () => { sound.pop(); document.getElementById('output-panel').classList.remove('open'); };
+document.getElementById('dock-upgrade').onclick = () => toggleDrawer('drawer-upgrade');
+document.getElementById('dock-missions').onclick = () => toggleDrawer('drawer-missions');
+document.getElementById('hud-router-status').onclick = () => toggleDrawer('drawer-missions');
+document.getElementById('dock-team').onclick = () => toggleDrawer('drawer-team');
+document.getElementById('dock-camera').onclick = () => { sound.pop(); resetCamera(); };
+document.querySelectorAll('[data-close]').forEach(btn => btn.onclick = () => { sound.pop(); closeAllDrawers(); });
+function closeAgentCard() { selectedWorker = null; setFollowWorker(null); document.getElementById('agent-card').classList.remove('open'); }
+document.getElementById('close-agent-card').onclick = closeAgentCard;
+
+document.getElementById('btn-assign-this-agent').onclick = () => {
+    if (!selectedWorker) return;
+    sound.pop();
+    document.getElementById('select-target-agent').value = String(selectedWorker.userData.id);
+    const input = document.getElementById('prompt-input');
+    input.placeholder = `Tulis perintah langsung untuk ${selectedWorker.userData.name} (${selectedWorker.userData.role})...`;
+    input.focus();
+};
+
+document.getElementById('btn-follow-agent').onclick = () => { if (selectedWorker) { sound.pop(); setFollowWorker(followWorker === selectedWorker ? null : selectedWorker); } };
+document.getElementById('btn-boost-coffee').onclick = () => {
+    if (!selectedWorker) return;
+    sound.ting(); selectedWorker.userData.energy = 100;
+    if (!['BUSY_PROMPT', 'RATE_LIMITED'].includes(selectedWorker.userData.state)) { selectedWorker.userData.waypoints = []; setWorkerState(selectedWorker, 'CELEBRATE'); }
+    updateUI();
+};
+
+document.getElementById('btn-copy-output').onclick = () => {
+    if (!currentDeliverable) return;
+    navigator.clipboard.writeText(currentDeliverable.output); sound.pop();
+    const btn = document.getElementById('btn-copy-output'); btn.textContent = '✅ Tersalin!';
+    setTimeout(() => { btn.textContent = '📋 Salin Hasil'; }, 1500);
+};
+
+document.getElementById('btn-download-output').onclick = () => {
+    if (!currentDeliverable) return;
+    sound.pop();
+    const md = `# Hasil ${currentDeliverable.agentName} (${currentDeliverable.role})\n\n**Perintah:** ${currentDeliverable.prompt}\n**Model:** ${currentDeliverable.model} | **Waktu:** ${currentDeliverable.latencyStr}\n\n---\n\n${currentDeliverable.output}`;
+    const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url;
+    a.download = `agent-${currentDeliverable.agentName.toLowerCase().replace(/\s+/g, '-')}.md`;
+    a.click(); URL.revokeObjectURL(url);
+};
+
+const basePrompt = (p) => p.replace(/^(Review|Ringkas): /, '');
+document.getElementById('btn-review-director').onclick = () => {
+    if (!currentDeliverable) return;
+    const director = characters.workers.find(w => w.userData.name === 'Director') || characters.workers[0];
+    executeUserPrompt({ prompt: `Tinjau, audit kualitas/keamanan, dan sempurnakan hasil kerja berikut untuk perintah "${currentDeliverable.prompt}":\n\n${currentDeliverable.output}`, worker: director, mode: 'single', label: `Review: ${basePrompt(currentDeliverable.prompt)}` });
+};
+
+document.getElementById('btn-compress-rtk').onclick = () => {
+    if (!currentDeliverable) return;
+    const rtk = characters.workers.find(w => w.userData.name === 'RTK Compressor') || characters.workers[0];
+    const rtkProfile = AGENT_PROFILES.find(p => p.name === 'RTK Compressor');
+    executeUserPrompt({ prompt: `Ringkas dan padatkan hasil berikut menjadi poin-poin inti yang tajam dan mudah dieksekusi:\n\n${currentDeliverable.output}`, worker: rtk, mode: 'single', label: `Ringkas: ${basePrompt(currentDeliverable.prompt)}`, systemPrompt: rtkProfile.systemPrompt });
+};
+
+document.getElementById('select-history').onchange = (e) => {
+    if (e.target.value === 'clear') {
+        if (confirm('Hapus semua riwayat tugas di browser ini?')) { routerState.history = []; saveHistory(); }
+        renderHistoryOptions(); return;
+    }
+    const item = routerState.history[Number(e.target.value)];
+    if (item) displayDeliverable(item);
+};
+
+const promptInput = document.getElementById('prompt-input');
+promptInput.addEventListener('input', () => {
+    promptInput.style.height = '42px';
+    promptInput.style.height = Math.min(120, promptInput.scrollHeight) + 'px';
+});
+document.getElementById('btn-run-prompt').onclick = () => {
+    if (activeRun) { activeRun.abort(); return; }
+    syncRouterConfig(); executeUserPrompt();
+};
+promptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); syncRouterConfig(); executeUserPrompt(); }
+});
+
+document.getElementById('btn-upgrade-desk').onclick = () => {
+    const idx = world.desks.findIndex(d => d.userData.level < 3); if (idx === -1) return;
+    const nextLvl = world.desks[idx].userData.level + 1, cost = nextLvl * 350;
+    if (gameState.money < cost) return;
+    gameState.money -= cost; gameState.level += 1; world.setDeskLevel(idx, nextLvl); sound.ting();
+    focusCameraAt(world.desks[idx].position.x, world.desks[idx].position.z);
+    spawnFloatPopup(window.innerWidth / 2, window.innerHeight / 2, `Meja #${idx + 1} Lv.${nextLvl}!`);
+    updateUI();
+};
+
+document.getElementById('btn-hire-worker').onclick = () => {
+    const count = characters.workers.length; if (count >= 8) return;
+    const cost = 500 + (count - 6) * 300; if (gameState.money < cost) return;
+    gameState.money -= cost; const w = characters.spawnWorker(count); sound.ting();
+    if (w) { focusCameraAt(w.position.x, w.position.z); syncTargetAgentDropdown(); }
+    updateUI();
+};
+
+const inputEndpoint = document.getElementById('input-endpoint'), inputApiKey = document.getElementById('input-apikey'), selectModel = document.getElementById('select-model');
+const selectFallback = document.getElementById('select-fallback-model'), chkRemember = document.getElementById('chk-remember-key');
+chkRemember.checked = rememberKey;
+inputEndpoint.value = routerState.baseUrl; inputApiKey.value = routerState.apiKey; populateModelDropdown([routerState.activeModel]);
+
+function syncRouterConfig() {
+    routerState.baseUrl = inputEndpoint.value.trim() || 'http://127.0.0.1:20128';
+    routerState.apiKey = inputApiKey.value.trim();
+    routerState.activeModel = selectModel.value || routerState.activeModel;
+    localStorage.setItem('pastelRouterUrl', routerState.baseUrl);
+    routerState.fallbackModel = selectFallback.value;
+    const keep = chkRemember.checked;
+    (keep ? localStorage : sessionStorage).setItem('pastelRouterApiKey', routerState.apiKey);
+    (keep ? sessionStorage : localStorage).removeItem('pastelRouterApiKey');
+    localStorage.setItem('pastelRouterRememberKey', keep ? '1' : '0');
+    localStorage.setItem('pastelRouterModel', routerState.activeModel);
+    localStorage.setItem('pastelRouterFallback', routerState.fallbackModel);
+}
+inputApiKey.addEventListener('change', syncRouterConfig);
+selectModel.addEventListener('change', syncRouterConfig);
+selectFallback.addEventListener('change', syncRouterConfig);
+chkRemember.addEventListener('change', syncRouterConfig);
+inputEndpoint.addEventListener('change', syncRouterConfig);
+document.getElementById('btn-toggle-key').onclick = () => { inputApiKey.type = inputApiKey.type === 'password' ? 'text' : 'password'; };
+
+document.getElementById('btn-ping-router').onclick = async () => {
+    sound.pop(); syncRouterConfig();
+    document.getElementById('hud-router-status').textContent = '🔄 Ping...';
+    const state = await probeLocalRouter(), missionBox = document.getElementById('mission-text');
+    if (state === 'online') {
+        sound.ting(); missionBox.className = 'mission-box';
+        missionBox.innerHTML = `<strong>[Terhubung! ${routerState.models.length} Model Dimuat]</strong><br>✅ Siap menerima perintah Anda di kolom input bawah.`;
+    } else if (state === 'auth') {
+        sound.alert(); missionBox.className = 'mission-box error';
+        missionBox.innerHTML = '<strong>[401 Unauthorized]</strong><br>🔑 Server 9Router aktif, tapi memerlukan <strong>API Key</strong> yang valid.';
+    } else {
+        sound.alert(); missionBox.className = 'mission-box error';
+        missionBox.innerHTML = `<strong>[Offline]</strong><br>Tidak bisa menjangkau ${escapeHtml(routerState.baseUrl)}. Pastikan 9Router sedang berjalan.`;
+    }
+};
+
+document.getElementById('btn-sim-429').onclick = () => { sound.pop(); triggerIncident429(); };
+document.getElementById('btn-pause').onclick = e => { gameState.isPaused = !gameState.isPaused; e.target.textContent = gameState.isPaused ? '▶️' : '⏸️'; };
+document.getElementById('btn-mute').onclick = e => { e.target.textContent = sound.toggleMute() ? '🔇' : '🔊'; };
+document.getElementById('btn-reset').onclick = () => { localStorage.removeItem('pastelOfficeTycoonV3'); location.reload(); };
+
+window.addEventListener('resize', () => {
+    const a = window.innerWidth / window.innerHeight;
+    camera.left = -frustum * a; camera.right = frustum * a;
+    camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const rootStyle = document.documentElement.style;
+const hudEl = document.querySelector('.hud'), dockEl = document.querySelector('.command-dock'), panelEl = document.getElementById('output-panel');
+const sizeWatcher = new ResizeObserver(() => {
+    rootStyle.setProperty('--hud-h', `${hudEl.offsetHeight}px`);
+    rootStyle.setProperty('--dock-h', `${dockEl.offsetHeight}px`);
+});
+sizeWatcher.observe(hudEl); sizeWatcher.observe(dockEl);
+new MutationObserver(() => document.body.classList.toggle('panel-open', panelEl.classList.contains('open'))).observe(panelEl, { attributes: true, attributeFilter: ['class'] });
+
+loadHistory();
+probeLocalRouter();
+
+const clock = new THREE.Clock(), tempVec = new THREE.Vector3();
+let saveTimer = 0;
+
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05), elapsed = clock.getElapsedTime();
+
+    if (!gameState.isPaused) {
+        const activeWorkers = characters.workers.filter(w => w.userData.state === 'WORKING' || w.userData.state === 'BUSY_PROMPT').length;
+        gameState.currentRate = gameState.incomePer30s + activeWorkers * 25;
+        gameState.money += (gameState.currentRate * dt) / 30;
+        gameState.gameMinutes = (gameState.gameMinutes + dt * 4) % (24 * 60);
+
+        world.update(dt, elapsed); characters.update(dt, elapsed); packetFX.update(dt, elapsed);
+
+        saveTimer += dt;
+        if (saveTimer >= 3) {
+            saveTimer = 0;
+            localStorage.setItem('pastelOfficeTycoonV3', JSON.stringify({
+                money: gameState.money, tokens: gameState.tokens, level: gameState.level,
+                gems: gameState.gems, workerCount: characters.workers.length,
+                deskLevels: world.desks.map(d => d.userData.level)
+            }));
+        }
+    }
+
+    characters.workers.forEach(w => {
+        let b = bubbles.get(w);
+        if (!b) { b = document.createElement('div'); b.className = 'status-bubble'; bubbleLayer.appendChild(b); bubbles.set(w, b); }
+        tempVec.set(w.position.x, w.position.y + 2.35, w.position.z).project(camera);
+        b.style.left = `${(tempVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+        b.style.top = `${(-tempVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+        b.className = w.userData.state === 'RATE_LIMITED' ? 'status-bubble alert' : (w.userData.state === 'BUSY_PROMPT' ? 'status-bubble busy' : 'status-bubble');
+        b.textContent = stateIcons[w.userData.state] || '💻 Siap Tugas';
+    });
+
+    if (followWorker) {
+        controls.target.lerp(new THREE.Vector3(followWorker.position.x, 0, followWorker.position.z), Math.min(1, dt * 6));
+    } else if (cameraTargetGoal) {
+        controls.target.lerp(cameraTargetGoal, Math.min(1, dt * 6));
+        if (controls.target.distanceTo(cameraTargetGoal) < 0.05) cameraTargetGoal = null;
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+setInterval(updateUI, 400);
+updateUI();
+animate();
+</script>
+</body>
+</html>
+</html>
