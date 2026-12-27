@@ -87,6 +87,7 @@ export function buildCharacters(scene) {
         g.userData = {
             id, type: 'worker', name: profile.name, role: profile.role, specialty: profile.specialty,
             systemPrompt: profile.systemPrompt, keywords: profile.keywords,
+            model: '',
             homeX: slot.x, homeZ: slot.z, deskIndex: slot.deskIndex,
             energy: 100 - id * 5, state: 'WORKING', breakOrigin: 'NEED_COFFEE',
             waypoints: [], stateTimer: 0, shieldTimer: 0,

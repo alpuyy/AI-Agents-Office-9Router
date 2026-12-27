@@ -4,7 +4,7 @@ import { AGENT_PROFILES } from './agents.js';
 import { escapeHtml, renderDeliverableMarkdown } from './markdown.js';
 import { buildWorld, createPacketSystem } from './world.js';
 import { buildCharacters } from './characters.js';
-import { addTelemetryLog, call9RouterChat, probeLocalRouter, rememberKey, RETRY_DELAY_MS, routerState, setRouterListeners } from './router.js';
+import { addTelemetryLog, call9RouterChat, modelForAgent, probeLocalRouter, rememberKey, RETRY_DELAY_MS, routerState, saveAgentModel, setRouterListeners } from './router.js';
 
 window.addEventListener('error', (e) => {
     const b = document.getElementById('error-banner');
@@ -87,25 +87,24 @@ function updateRouterStatusUI() {
 }
 
 setRouterListeners({
-    onStatusChange: () => { updateRouterStatusUI(); populateModelDropdown(routerState.models); },
+    onStatusChange: () => {
+        updateRouterStatusUI();
+        populateModelDropdown(routerState.models);
+        if (selectedWorker) populateAgentModelDropdown(selectedWorker);
+    },
     onTelemetry: renderTelemetryLog
 });
 
 // ===== SAFE MARKDOWN, TABLE & CODE RENDERER =====
-function safeJsonParse(value, fallback = null) {
-    try { return JSON.parse(value); } catch (_) { return fallback; }
-}
-
-function safeStorageGet(storage, key) {
-    try { return storage.getItem(key); } catch (_) { return null; }
-}
-
-function safeStorageSet(storage, key, value) {
-    try { storage.setItem(key, value); return true; } catch (_) { return false; }
-}
-
-function safeStorageRemove(storage, key) {
-    try { storage.removeItem(key); return true; } catch (_) { return false; }
+function loadSavedGameState() {
+    try {
+        const raw = localStorage.getItem('pastelOfficeTycoonV3');
+        const saved = raw ? JSON.parse(raw) : null;
+        return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
+    } catch (error) {
+        console.warn('Could not read saved office progress.', error);
+        return null;
+    }
 }
 
 async function copyText(text) {
@@ -126,7 +125,7 @@ async function copyText(text) {
 }
 
 // ===== MAIN INITIALIZATION =====
-const saved = safeJsonParse(safeStorageGet(localStorage, 'pastelOfficeTycoonV3'), null);
+const saved = loadSavedGameState();
 const gameState = {
     money: saved?.money ?? 1500, tokens: saved?.tokens ?? 250,
     level: saved?.level ?? 1, gems: saved?.gems ?? 5,
@@ -160,6 +159,9 @@ if (saved?.workerCount && saved.workerCount > 6) {
 if (Array.isArray(saved?.deskLevels)) {
     saved.deskLevels.forEach((lvl, idx) => world.setDeskLevel(idx, lvl || 1));
 }
+characters.workers.forEach(worker => {
+    worker.userData.model = routerState.agentModels[String(worker.userData.id)] || '';
+});
 
 function syncTargetAgentDropdown() {
     const sel = document.getElementById('select-target-agent');
@@ -193,10 +195,30 @@ function openAgentCard(w) {
     document.getElementById('agent-name').textContent = w.userData.name;
     document.getElementById('agent-role').textContent = w.userData.role;
     document.getElementById('agent-specialty').textContent = `Keahlian: ${w.userData.specialty}`;
+    populateAgentModelDropdown(w);
     document.getElementById('agent-card').classList.add('open');
     document.getElementById('btn-follow-agent').textContent = (followWorker === w) ? '🎥 Ikuti Kamera: ON' : '🎥 Ikuti Kamera: OFF';
     updateUI();
 }
+
+function populateAgentModelDropdown(worker) {
+    const select = document.getElementById('select-agent-model');
+    const models = [...new Set([routerState.activeModel, ...routerState.models, worker.userData.model].filter(Boolean))];
+    select.replaceChildren(
+        new Option(`Gunakan model aktif (${routerState.activeModel})`, ''),
+        ...models.map(model => new Option(model, model))
+    );
+    select.value = worker.userData.model || '';
+}
+
+document.getElementById('select-agent-model').addEventListener('change', event => {
+    if (!selectedWorker) return;
+    const model = event.currentTarget.value;
+    selectedWorker.userData.model = model;
+    if (!saveAgentModel(selectedWorker.userData.id, model)) {
+        spawnFloatPopup(window.innerWidth / 2, window.innerHeight / 2, 'Model hanya tersimpan selama sesi ini.');
+    }
+});
 
 // Kata umum bernilai 1, kata yang khas untuk satu bidang bernilai 2
 const WEAK_KEYWORDS = new Set(['apa', 'jelaskan', 'bandingkan', 'analisis', 'ide', 'strategi', 'script', 'cepat', 'install', 'ai', 'model', 'data', 'form', 'halaman', 'server', 'button', 'next']);
@@ -333,7 +355,7 @@ function sleep(ms, signal) {
 
 // Satu percobaan ke model utama; jika gagal sementara, satu percobaan lagi ke model cadangan
 async function callWithFallback(messages, agent, signal, live) {
-    const primary = routerState.activeModel;
+    const primary = modelForAgent(agent);
     const first = await call9RouterChat(messages, { model: primary, signal, onDelta: live.text });
     if (first.ok || first.aborted || !first.retryable) return first;
 
@@ -399,7 +421,7 @@ async function executeUserPrompt({ prompt = null, worker = null, mode = null, la
         focusCameraAt(specialist.position.x, specialist.position.z);
         document.getElementById('output-panel').classList.add('open');
         document.getElementById('out-title').textContent = `⚡ ${specialist.userData.name} sedang bekerja...`;
-        document.getElementById('out-subtitle').textContent = `Merutekan via ${routerState.activeModel}...`;
+        document.getElementById('out-subtitle').textContent = `Merutekan via ${modelForAgent(specialist)}...`;
         document.getElementById('out-meta').innerHTML = `<span>Status: <strong>Memproses di 9Router</strong></span><span>Mode: <strong>${execMode === 'pipeline' ? 'Multi-Agent Pipeline' : 'Single Agent'}</strong></span>`;
         let live = createLiveView(shownPrompt);
         live.status(`📡 Paket dikirim ke ${specialist.userData.name} (${specialist.userData.role})...`);
@@ -693,7 +715,11 @@ document.getElementById('btn-hire-worker').onclick = () => {
     const count = characters.workers.length; if (count >= 8) return;
     const cost = 500 + (count - 6) * 300; if (gameState.money < cost) return;
     gameState.money -= cost; const w = characters.spawnWorker(count); sound.ting();
-    if (w) { focusCameraAt(w.position.x, w.position.z); syncTargetAgentDropdown(); }
+    if (w) {
+        w.userData.model = routerState.agentModels[String(w.userData.id)] || '';
+        focusCameraAt(w.position.x, w.position.z);
+        syncTargetAgentDropdown();
+    }
     updateUI();
 };
 
@@ -770,8 +796,13 @@ document.getElementById('btn-pause').onclick = e => { gameState.isPaused = !game
 document.getElementById('btn-mute').onclick = e => { e.target.textContent = sound.toggleMute() ? '🔇' : '🔊'; };
 document.getElementById('btn-reset').onclick = () => {
     if (confirm('Reset progres kantor dan semua data tersimpan di browser ini?')) {
-        safeStorageRemove(localStorage, 'pastelOfficeTycoonV3');
-        location.reload();
+        try {
+            localStorage.removeItem('pastelOfficeTycoonV3');
+            location.reload();
+        } catch (error) {
+            console.warn('Could not reset saved office progress.', error);
+            spawnFloatPopup(window.innerWidth / 2, window.innerHeight / 2, 'Tidak dapat menghapus progres tersimpan.');
+        }
     }
 };
 

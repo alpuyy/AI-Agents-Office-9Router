@@ -1,7 +1,31 @@
 // ===== 9ROUTER CLIENT =====
 const MAX_TOKENS = 4096, IDLE_TIMEOUT_MS = 60000;
+const AGENT_MODELS_KEY = 'pastelAgentModelsV1';
 let statusListener = () => {};
 let telemetryListener = () => {};
+
+function readStorage(key, fallback = null, persistent = true) {
+    try { return (persistent ? localStorage : sessionStorage).getItem(key) ?? fallback; }
+    catch (error) {
+        console.warn(`Could not read saved setting "${key}".`, error);
+        return fallback;
+    }
+}
+
+function readAgentModels() {
+    const raw = readStorage(AGENT_MODELS_KEY);
+    if (!raw) return {};
+    try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return Object.fromEntries(Object.entries(parsed).filter(([id, model]) =>
+            /^\d+$/.test(id) && typeof model === 'string'
+        ));
+    } catch (error) {
+        console.warn('Could not parse saved agent model choices.', error);
+        return {};
+    }
+}
 
 export function setRouterListeners({ onStatusChange, onTelemetry } = {}) {
     statusListener = onStatusChange || (() => {});
@@ -10,15 +34,34 @@ export function setRouterListeners({ onStatusChange, onTelemetry } = {}) {
 
 function notifyRouterStatus() { statusListener(routerState); }
 export const RETRY_DELAY_MS = 3000;
-export const rememberKey = localStorage.getItem('pastelRouterRememberKey') !== '0';
+export const rememberKey = readStorage('pastelRouterRememberKey') !== '0';
 export const routerState = {
-    baseUrl: localStorage.getItem('pastelRouterUrl') || 'http://127.0.0.1:20128',
-    apiKey: (rememberKey ? localStorage : sessionStorage).getItem('pastelRouterApiKey') || '',
+    baseUrl: readStorage('pastelRouterUrl') || 'http://127.0.0.1:20128',
+    apiKey: readStorage('pastelRouterApiKey', '', rememberKey),
     status: 'offline', latencyMs: 0, models: [],
-    activeModel: localStorage.getItem('pastelRouterModel') || 'gemini-2.5-flash',
-    fallbackModel: localStorage.getItem('pastelRouterFallback') || '',
+    activeModel: readStorage('pastelRouterModel') || 'gemini-2.5-flash',
+    fallbackModel: readStorage('pastelRouterFallback') || '',
+    agentModels: readAgentModels(),
     logs: [], history: []
 };
+
+export function saveAgentModel(agentId, model) {
+    const key = String(agentId);
+    if (model) routerState.agentModels[key] = model;
+    else delete routerState.agentModels[key];
+    try {
+        localStorage.setItem(AGENT_MODELS_KEY, JSON.stringify(routerState.agentModels));
+        return true;
+    } catch (error) {
+        console.warn('Could not save the agent model choice.', error);
+        return false;
+    }
+}
+
+export function modelForAgent(agent) {
+    const model = agent?.userData?.model;
+    return typeof model === 'string' && model.trim() ? model.trim() : routerState.activeModel;
+}
 
 function buildAuthHeaders(isJson = false) {
     const h = {};

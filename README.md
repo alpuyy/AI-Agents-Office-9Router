@@ -14,6 +14,7 @@ Kantor 3D bergaya game untuk memberi perintah ke tim agen AI melalui [9Router](h
 - Agen spesialis (6 aktif, bisa ditambah menjadi 8) dengan auto-route berdasarkan kata kunci
 - Mode Single Agent atau Pipeline (spesialis, lalu review Director)
 - Jawaban streaming, model cadangan, riwayat 15 tugas, dan unduh `.md`
+- Pilihan model untuk tiap agen melalui kartu agen (kosong memakai model aktif global)
 - Unsur game: uang, gem, upgrade meja, dan hewan peliharaan
 
 > Setiap agen adalah persona (system prompt). Semuanya memakai model aktif atau model cadangan yang sama.
