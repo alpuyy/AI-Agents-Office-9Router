@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Pastel AI Office — studio multi-agent 9Router dengan tampilan kantor 3D.">
+<meta name="theme-color" content="#E8ECF8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><text y=%2250%22 font-size=%2250%22>🏢</text></svg>">
 <title>Pastel AI Office — Multi-Agent Studio (9Router)</title>
 <style>
 :root{--cream:#FDF8F0;--lavender:#E8ECF8;--peach:#FFD4B8;--mint:#BCECE0;--rose:#FFD1E8;--sky:#C8E4FA;--amber:#FFE5A5;--gray:#6E798C;--dark:#252B36;--card:rgba(255,255,255,0.95);--border:rgba(205,214,232,0.9);--hud-h:52px;--dock-h:120px}
@@ -1080,6 +1083,39 @@ function escapeHtml(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function safeJsonParse(value, fallback = null) {
+    try { return JSON.parse(value); } catch (_) { return fallback; }
+}
+
+function safeStorageGet(storage, key) {
+    try { return storage.getItem(key); } catch (_) { return null; }
+}
+
+function safeStorageSet(storage, key, value) {
+    try { storage.setItem(key, value); return true; } catch (_) { return false; }
+}
+
+function safeStorageRemove(storage, key) {
+    try { storage.removeItem(key); return true; } catch (_) { return false; }
+}
+
+async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    textarea.remove();
+    if (!copied) throw new Error('Browser tidak mengizinkan menyalin teks.');
+}
+
 function renderDeliverableMarkdown(rawText) {
     const codeBlocks = [];
     const stash = (lang, code) => {
@@ -1148,7 +1184,7 @@ function renderDeliverableMarkdown(rawText) {
 }
 
 // ===== MAIN INITIALIZATION =====
-const saved = JSON.parse(localStorage.getItem('pastelOfficeTycoonV3') || 'null');
+const saved = safeJsonParse(safeStorageGet(localStorage, 'pastelOfficeTycoonV3'), null);
 const gameState = {
     money: saved?.money ?? 1500, tokens: saved?.tokens ?? 250,
     level: saved?.level ?? 1, gems: saved?.gems ?? 5,
@@ -1247,9 +1283,16 @@ const promptChip = (label) => `<div class="prompt-chip-box"><strong>Perintah And
 
 function bindCodeCopy(root, codeBlocks) {
     root.querySelectorAll('.code-copy-mini').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
             const b = codeBlocks[Number(btn.dataset.codeIdx)];
-            if (b) { navigator.clipboard.writeText(b.code); btn.textContent = '✓ Tersalin'; setTimeout(() => { btn.textContent = 'Salin Kode'; }, 1500); }
+            if (!b) return;
+            try {
+                await copyText(b.code);
+                btn.textContent = '✓ Tersalin';
+            } catch (_) {
+                btn.textContent = '⚠️ Gagal';
+            }
+            setTimeout(() => { btn.textContent = 'Salin Kode'; }, 1500);
         };
     });
 }
@@ -1632,10 +1675,16 @@ document.getElementById('btn-boost-coffee').onclick = () => {
     updateUI();
 };
 
-document.getElementById('btn-copy-output').onclick = () => {
+document.getElementById('btn-copy-output').onclick = async () => {
     if (!currentDeliverable) return;
-    navigator.clipboard.writeText(currentDeliverable.output); sound.pop();
     const btn = document.getElementById('btn-copy-output'); btn.textContent = '✅ Tersalin!';
+    try {
+        await copyText(currentDeliverable.output);
+        sound.pop();
+    } catch (err) {
+        btn.textContent = '⚠️ Gagal menyalin';
+        spawnFloatPopup(window.innerWidth / 2, window.innerHeight / 2, err.message);
+    }
     setTimeout(() => { btn.textContent = '📋 Salin Hasil'; }, 1500);
 };
 
@@ -1646,7 +1695,10 @@ document.getElementById('btn-download-output').onclick = () => {
     const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url;
     a.download = `agent-${currentDeliverable.agentName.toLowerCase().replace(/\s+/g, '-')}.md`;
-    a.click(); URL.revokeObjectURL(url);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 const basePrompt = (p) => p.replace(/^(Review|Ringkas): /, '');
@@ -1679,10 +1731,10 @@ promptInput.addEventListener('input', () => {
 });
 document.getElementById('btn-run-prompt').onclick = () => {
     if (activeRun) { activeRun.abort(); return; }
-    syncRouterConfig(); executeUserPrompt();
+    if (syncRouterConfig()) executeUserPrompt();
 };
 promptInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); syncRouterConfig(); executeUserPrompt(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (syncRouterConfig()) executeUserPrompt(); }
 });
 
 document.getElementById('btn-upgrade-desk').onclick = () => {
@@ -1708,8 +1760,34 @@ const selectFallback = document.getElementById('select-fallback-model'), chkReme
 chkRemember.checked = rememberKey;
 inputEndpoint.value = routerState.baseUrl; inputApiKey.value = routerState.apiKey; populateModelDropdown([routerState.activeModel]);
 
+function normalizeRouterUrl(rawUrl) {
+    const value = (rawUrl || '').trim();
+    if (!value) return 'http://127.0.0.1:20128';
+    try {
+        const url = new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+        url.pathname = url.pathname.replace(/\/+$/, '');
+        url.search = '';
+        url.hash = '';
+        return url.toString().replace(/\/$/, '');
+    } catch (_) { return null; }
+}
+
 function syncRouterConfig() {
-    routerState.baseUrl = inputEndpoint.value.trim() || 'http://127.0.0.1:20128';
+    const normalizedUrl = normalizeRouterUrl(inputEndpoint.value);
+    if (!normalizedUrl) {
+        routerState.status = 'offline';
+        updateRouterStatusUI();
+        const missionBox = document.getElementById('mission-text');
+        if (missionBox) {
+            missionBox.className = 'mission-box error';
+            missionBox.innerHTML = '<strong>[Endpoint tidak valid]</strong><br>Gunakan URL http:// atau https://, tanpa kredensial atau fragment.';
+        }
+        inputEndpoint.focus();
+        return false;
+    }
+    routerState.baseUrl = normalizedUrl;
+    inputEndpoint.value = normalizedUrl;
     routerState.apiKey = inputApiKey.value.trim();
     routerState.activeModel = selectModel.value || routerState.activeModel;
     localStorage.setItem('pastelRouterUrl', routerState.baseUrl);
@@ -1720,6 +1798,7 @@ function syncRouterConfig() {
     localStorage.setItem('pastelRouterRememberKey', keep ? '1' : '0');
     localStorage.setItem('pastelRouterModel', routerState.activeModel);
     localStorage.setItem('pastelRouterFallback', routerState.fallbackModel);
+    return true;
 }
 inputApiKey.addEventListener('change', syncRouterConfig);
 selectModel.addEventListener('change', syncRouterConfig);
@@ -1729,7 +1808,7 @@ inputEndpoint.addEventListener('change', syncRouterConfig);
 document.getElementById('btn-toggle-key').onclick = () => { inputApiKey.type = inputApiKey.type === 'password' ? 'text' : 'password'; };
 
 document.getElementById('btn-ping-router').onclick = async () => {
-    sound.pop(); syncRouterConfig();
+    sound.pop(); if (!syncRouterConfig()) return;
     document.getElementById('hud-router-status').textContent = '🔄 Ping...';
     const state = await probeLocalRouter(), missionBox = document.getElementById('mission-text');
     if (state === 'online') {
@@ -1747,7 +1826,12 @@ document.getElementById('btn-ping-router').onclick = async () => {
 document.getElementById('btn-sim-429').onclick = () => { sound.pop(); triggerIncident429(); };
 document.getElementById('btn-pause').onclick = e => { gameState.isPaused = !gameState.isPaused; e.target.textContent = gameState.isPaused ? '▶️' : '⏸️'; };
 document.getElementById('btn-mute').onclick = e => { e.target.textContent = sound.toggleMute() ? '🔇' : '🔊'; };
-document.getElementById('btn-reset').onclick = () => { localStorage.removeItem('pastelOfficeTycoonV3'); location.reload(); };
+document.getElementById('btn-reset').onclick = () => {
+    if (confirm('Reset progres kantor dan semua data tersimpan di browser ini?')) {
+        safeStorageRemove(localStorage, 'pastelOfficeTycoonV3');
+        location.reload();
+    }
+};
 
 window.addEventListener('resize', () => {
     const a = window.innerWidth / window.innerHeight;

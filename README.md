@@ -35,3 +35,5 @@ Buka `http://localhost:8000`, lalu:
 ## Keamanan
 
 API key secara default disimpan di `localStorage` browser. Di komputer bersama, hilangkan centang **Ingat API Key di browser ini**.
+
+Gunakan endpoint 9Router hanya dari jaringan yang Anda kendalikan. Untuk akses lintas komputer, aktifkan HTTPS/CORS pada 9Router dan jangan membagikan API key.
