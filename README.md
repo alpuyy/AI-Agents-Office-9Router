@@ -1,6 +1,13 @@
 # Pastel AI Office — Multi-Agent Studio (9Router)
 
-Kantor 3D bergaya game untuk memberi perintah ke tim agen AI melalui [9Router](https://github.com/decolua/9router) lokal. Seluruh aplikasi ada di satu file, `index.html`.
+Kantor 3D bergaya game untuk memberi perintah ke tim agen AI melalui [9Router](https://github.com/decolua/9router) lokal.
+
+## Struktur
+
+- `index.html` memuat markup dan import map Three.js.
+- `css/style.css` memuat stylesheet aplikasi.
+- `js/main.js` menjadi entry point yang memuat aplikasi dari `js/ui.js`.
+- `js/agents.js`, `js/characters.js`, `js/markdown.js`, `js/router.js`, dan `js/world.js` memisahkan data agen dan logika aplikasi.
 
 ## Fitur
 
@@ -25,7 +32,7 @@ cd AI-Agents-Office-9Router
 python -m http.server 8000
 ```
 
-Buka `http://localhost:8000`, lalu:
+Buka `http://localhost:8000` (jangan buka `index.html` langsung dari file manager), lalu:
 
 1. Buka tab **9Router** di bagian bawah.
 2. Isi endpoint dan API key dari dashboard 9Router.
